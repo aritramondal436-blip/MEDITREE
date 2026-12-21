@@ -1,149 +1,94 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_theme.dart';
+import '../services/osm_facility_service.dart';
+import '../utils/map_environment.dart'
+    if (dart.library.io) '../utils/map_environment_io.dart';
 
 class NearbyCareMapSection extends StatefulWidget {
-  const NearbyCareMapSection({super.key, this.onViewAll});
+  const NearbyCareMapSection({
+    super.key,
+    this.onViewAll,
+    this.facilityService,
+    this.positionProvider,
+  });
 
   final VoidCallback? onViewAll;
+  final OsmFacilityService? facilityService;
+  final Future<Position> Function()? positionProvider;
 
   @override
   State<NearbyCareMapSection> createState() => _NearbyCareMapSectionState();
 }
 
-enum _FacilityKind { hospital, clinic, pharmacy, diagnostic, ambulance }
-
-extension on _FacilityKind {
+extension on OsmFacilityKind {
   String get label {
     switch (this) {
-      case _FacilityKind.hospital:
+      case OsmFacilityKind.hospital:
         return 'Hospitals';
-      case _FacilityKind.clinic:
+      case OsmFacilityKind.clinic:
         return 'Clinics';
-      case _FacilityKind.pharmacy:
+      case OsmFacilityKind.pharmacy:
         return 'Pharmacies';
-      case _FacilityKind.diagnostic:
+      case OsmFacilityKind.diagnostic:
         return 'Diagnostics';
-      case _FacilityKind.ambulance:
-        return 'Ambulance';
     }
   }
 
   IconData get icon {
     switch (this) {
-      case _FacilityKind.hospital:
+      case OsmFacilityKind.hospital:
         return Icons.local_hospital_rounded;
-      case _FacilityKind.clinic:
+      case OsmFacilityKind.clinic:
         return Icons.medical_services_rounded;
-      case _FacilityKind.pharmacy:
+      case OsmFacilityKind.pharmacy:
         return Icons.medication_rounded;
-      case _FacilityKind.diagnostic:
+      case OsmFacilityKind.diagnostic:
         return Icons.biotech_rounded;
-      case _FacilityKind.ambulance:
-        return Icons.airport_shuttle_rounded;
     }
   }
 
   Color get color {
     switch (this) {
-      case _FacilityKind.hospital:
+      case OsmFacilityKind.hospital:
         return const Color(0xFF2563EB);
-      case _FacilityKind.clinic:
+      case OsmFacilityKind.clinic:
         return const Color(0xFF4F46E5);
-      case _FacilityKind.pharmacy:
+      case OsmFacilityKind.pharmacy:
         return const Color(0xFF14B8A6);
-      case _FacilityKind.diagnostic:
+      case OsmFacilityKind.diagnostic:
         return const Color(0xFFF43F5E);
-      case _FacilityKind.ambulance:
-        return const Color(0xFFF59E0B);
     }
   }
-
-  double get hue {
-    switch (this) {
-      case _FacilityKind.hospital:
-        return BitmapDescriptor.hueAzure;
-      case _FacilityKind.clinic:
-        return BitmapDescriptor.hueViolet;
-      case _FacilityKind.pharmacy:
-        return BitmapDescriptor.hueGreen;
-      case _FacilityKind.diagnostic:
-        return BitmapDescriptor.hueRose;
-      case _FacilityKind.ambulance:
-        return BitmapDescriptor.hueOrange;
-    }
-  }
-
-  String get placeType {
-    switch (this) {
-      case _FacilityKind.hospital:
-        return 'hospital';
-      case _FacilityKind.clinic:
-        return 'doctor';
-      case _FacilityKind.pharmacy:
-        return 'pharmacy';
-      case _FacilityKind.diagnostic:
-        return 'hospital'; // keyword-refined
-      case _FacilityKind.ambulance:
-        return 'hospital'; // keyword-refined
-    }
-  }
-
-  String get keyword {
-    switch (this) {
-      case _FacilityKind.hospital:
-        return 'hospital';
-      case _FacilityKind.clinic:
-        return 'clinic medical';
-      case _FacilityKind.pharmacy:
-        return 'pharmacy';
-      case _FacilityKind.diagnostic:
-        return 'diagnostic lab pathology';
-      case _FacilityKind.ambulance:
-        return 'ambulance emergency';
-    }
-  }
-}
-
-class _Facility {
-  _Facility({
-    required this.id,
-    required this.name,
-    required this.vicinity,
-    required this.position,
-    required this.kind,
-  });
-
-  final String id;
-  final String name;
-  final String vicinity;
-  final LatLng position;
-  final _FacilityKind kind;
 }
 
 class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
-  static const _defaultCenter = LatLng(22.5726, 88.3639); // Kolkata fallback
+  static const _defaultCenter = LatLng(22.5726, 88.3639);
+  static const _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const _attributionUrl = 'https://www.openstreetmap.org/copyright';
 
-  final Completer<GoogleMapController> _controller = Completer();
+  final MapController _mapController = MapController();
+  late final OsmFacilityService _service;
+
   LatLng _center = _defaultCenter;
+  bool _mapReady = false;
+  bool _hasUserLocation = false;
   bool _loadingLocation = true;
   bool _loadingPlaces = false;
   bool _locationDenied = false;
   String? _placesMessage;
-  final Map<String, _Facility> _facilities = {};
-  _Facility? _selected;
-  final Set<_FacilityKind> _activeKinds = _FacilityKind.values.toSet();
+  final Map<String, OsmFacility> _facilities = {};
+  OsmFacility? _selected;
+  final Set<OsmFacilityKind> _activeKinds = OsmFacilityKind.values.toSet();
 
   @override
   void initState() {
     super.initState();
+    _service = widget.facilityService ?? OsmFacilityService();
     _initLocationAndPlaces();
   }
 
@@ -153,195 +98,251 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   }
 
   Future<void> _locateUser({bool request = false}) async {
+    if (!mounted) return;
     setState(() {
       _loadingLocation = true;
       _locationDenied = false;
     });
+
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
+      final provider = widget.positionProvider;
+      if (isFlutterTest && provider == null) {
+        if (!mounted) return;
         setState(() {
           _loadingLocation = false;
-          _placesMessage = 'Location services are off. Showing default area.';
+          _placesMessage = 'Showing Kolkata by default.';
         });
         return;
       }
+      if (provider != null) {
+        final position = await provider();
+        if (!mounted) return;
+        final me = LatLng(position.latitude, position.longitude);
+        setState(() {
+          _center = me;
+          _hasUserLocation = true;
+          _loadingLocation = false;
+        });
+        _moveMapTo(me);
+        return;
+      }
+
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!mounted) return;
+        setState(() {
+          _loadingLocation = false;
+          _placesMessage =
+              'Location services are off. Showing Kolkata by default.';
+        });
+        return;
+      }
+
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied && request) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
         setState(() {
           _loadingLocation = false;
           _locationDenied = true;
           _placesMessage = permission == LocationPermission.deniedForever
               ? 'Location permission permanently denied. Enable it in settings.'
-              : 'Location permission denied. Showing default area.';
+              : 'Location permission denied. Showing Kolkata by default.';
         });
         return;
       }
-      final pos = await Geolocator.getCurrentPosition(
+
+      final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 10),
         ),
       );
-      final me = LatLng(pos.latitude, pos.longitude);
+      if (!mounted) return;
+      final me = LatLng(position.latitude, position.longitude);
       setState(() {
         _center = me;
+        _hasUserLocation = true;
         _loadingLocation = false;
       });
-      if (_controller.isCompleted) {
-        final c = await _controller.future;
-        await c.animateCamera(CameraUpdate.newLatLngZoom(me, 14.2));
-      }
+      _moveMapTo(me);
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _loadingLocation = false;
-        _placesMessage = 'Could not get current location. Showing default area.';
-      });
-    }
-  }
-
-  String get _effectiveApiKey {
-    const fromDefine = String.fromEnvironment('MAPS_API_KEY');
-    return fromDefine;
-  }
-
-  Future<void> _fetchNearby() async {
-    final key = _effectiveApiKey;
-    if (key.isEmpty) {
-      setState(() {
         _placesMessage =
-            'Add MAPS_API_KEY (dart-define or MAPS_SETUP.md) to load real nearby facilities.';
+            'Could not get current location. Showing Kolkata by default.';
       });
-      _loadSampleMarkers();
-      return;
     }
+  }
+
+  void _moveMapTo(LatLng point) {
+    if (!_mapReady) return;
+    _mapController.move(point, 14.2);
+  }
+
+  Future<void> _fetchNearby({bool forceRefresh = false}) async {
+    if (!mounted) return;
     setState(() {
       _loadingPlaces = true;
       _placesMessage = null;
     });
+
     try {
-      final found = <String, _Facility>{};
-      for (final kind in _FacilityKind.values) {
-        final uri = Uri.https(
-          'maps.googleapis.com',
-          '/maps/api/place/nearbysearch/json',
-          {
-            'location': '${_center.latitude},${_center.longitude}',
-            'radius': '4000',
-            'type': kind.placeType,
-            'keyword': kind.keyword,
-            'key': key,
-          },
-        );
-        final res = await http.get(uri).timeout(const Duration(seconds: 10));
-        if (res.statusCode != 200) continue;
-        final data = json.decode(res.body) as Map<String, dynamic>;
-        final status = data['status'] as String? ?? '';
-        if (status != 'OK' && status != 'ZERO_RESULTS') {
-          _placesMessage = 'Places: $status. Check API key/restrictions.';
-          continue;
-        }
-        final results = (data['results'] as List? ?? []).take(6);
-        for (final r in results) {
-          final m = r as Map<String, dynamic>;
-          final geom = (m['geometry'] as Map?)?['location'] as Map?;
-          if (geom == null) continue;
-          final id = (m['place_id'] ?? m['name'] ?? '').toString();
-          if (id.isEmpty || found.containsKey(id)) continue;
-          found[id] = _Facility(
-            id: id,
-            name: (m['name'] ?? 'Healthcare facility').toString(),
-            vicinity: (m['vicinity'] ?? m['formatted_address'] ?? 'Nearby').toString(),
-            position: LatLng(
-              (geom['lat'] as num).toDouble(),
-              (geom['lng'] as num).toDouble(),
-            ),
-            kind: kind,
-          );
-        }
-      }
+      final results = await _service.fetchNearby(
+        _center,
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted) return;
+      final found = <String, OsmFacility>{
+        for (final facility in results) facility.id: facility,
+      };
       setState(() {
         _facilities
           ..clear()
           ..addAll(found);
         _loadingPlaces = false;
-        if (found.isEmpty && _placesMessage == null) {
-          _placesMessage = 'No facilities found nearby. Try moving the map or check API setup.';
+        if (found.isEmpty) {
+          _placesMessage = 'No OpenStreetMap facilities found nearby. Showing sample markers.';
+          _addSampleFacilities();
         }
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _loadingPlaces = false;
-        _placesMessage = 'Could not load nearby facilities. Check connection/API key.';
+        _placesMessage =
+            'Could not load OpenStreetMap facilities. Showing sample markers.';
+        _addSampleFacilities();
       });
-      if (_facilities.isEmpty) _loadSampleMarkers();
     }
   }
 
-  void _loadSampleMarkers() {
-    // Fallback preview markers around current center so the map is useful without a key.
+  void _addSampleFacilities() {
     final base = _center;
-    final samples = <_Facility>[
-      _Facility(id: 's1', name: 'CityCare Hospital', vicinity: 'Near you', position: LatLng(base.latitude + 0.010, base.longitude + 0.012), kind: _FacilityKind.hospital),
-      _Facility(id: 's2', name: 'MediPlus Clinic', vicinity: 'Near you', position: LatLng(base.latitude - 0.008, base.longitude + 0.010), kind: _FacilityKind.clinic),
-      _Facility(id: 's3', name: 'HealthFirst Pharmacy', vicinity: 'Near you', position: LatLng(base.latitude + 0.006, base.longitude - 0.013), kind: _FacilityKind.pharmacy),
-      _Facility(id: 's4', name: 'Nova Diagnostic Lab', vicinity: 'Near you', position: LatLng(base.latitude - 0.012, base.longitude - 0.006), kind: _FacilityKind.diagnostic),
-      _Facility(id: 's5', name: 'Rapid Ambulance Point', vicinity: 'Near you', position: LatLng(base.latitude + 0.014, base.longitude - 0.003), kind: _FacilityKind.ambulance),
+    final samples = <OsmFacility>[
+      OsmFacility(
+        id: 'sample-hospital',
+        name: 'CityCare Hospital',
+        vicinity: 'Near you',
+        position: LatLng(base.latitude + 0.010, base.longitude + 0.012),
+        kind: OsmFacilityKind.hospital,
+      ),
+      OsmFacility(
+        id: 'sample-clinic',
+        name: 'MediPlus Clinic',
+        vicinity: 'Near you',
+        position: LatLng(base.latitude - 0.008, base.longitude + 0.010),
+        kind: OsmFacilityKind.clinic,
+      ),
+      OsmFacility(
+        id: 'sample-pharmacy',
+        name: 'HealthFirst Pharmacy',
+        vicinity: 'Near you',
+        position: LatLng(base.latitude + 0.006, base.longitude - 0.013),
+        kind: OsmFacilityKind.pharmacy,
+      ),
+      OsmFacility(
+        id: 'sample-diagnostic',
+        name: 'Nova Diagnostic Lab',
+        vicinity: 'Near you',
+        position: LatLng(base.latitude - 0.012, base.longitude - 0.006),
+        kind: OsmFacilityKind.diagnostic,
+      ),
     ];
-    setState(() {
-      _facilities
-        ..clear()
-        ..addEntries(samples.map((e) => MapEntry(e.id, e)));
-    });
+    _facilities
+      ..clear()
+      ..addEntries(samples.map((facility) => MapEntry(facility.id, facility)));
   }
 
-  Set<Marker> get _markers {
-    return _facilities.values
-        .where((f) => _activeKinds.contains(f.kind))
+  List<Marker> get _markers {
+    final facilityMarkers = _facilities.values
+        .where((facility) => _activeKinds.contains(facility.kind))
         .map(
-          (f) => Marker(
-            markerId: MarkerId(f.id),
-            position: f.position,
-            icon: BitmapDescriptor.defaultMarkerWithHue(f.kind.hue),
-            infoWindow: InfoWindow(title: f.name, snippet: f.vicinity),
-            onTap: () => setState(() => _selected = f),
+          (facility) => Marker(
+            point: facility.position,
+            width: _selected?.id == facility.id ? 40 : 34,
+            height: _selected?.id == facility.id ? 40 : 34,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _selected = facility),
+              child: _MarkerIcon(
+                color: facility.kind.color,
+                icon: facility.kind.icon,
+                selected: _selected?.id == facility.id,
+              ),
+            ),
           ),
-        )
-        .toSet();
+        );
+
+    return [
+      if (_hasUserLocation)
+        Marker(
+          point: _center,
+          width: 20,
+          height: 20,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.royal,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: AppShadows.card,
+            ),
+          ),
+        ),
+      ...facilityMarkers,
+    ];
   }
 
-  Future<void> _openDirections(_Facility f) async {
-    final dest = '${f.position.latitude},${f.position.longitude}';
-    final google = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$dest&travelmode=driving');
-    final geo = Uri.parse('geo:$dest?q=$dest(${Uri.encodeComponent(f.name)})');
-    if (await canLaunchUrl(google)) {
-      await launchUrl(google, mode: LaunchMode.externalApplication);
+  Future<void> _openDirections(OsmFacility facility) async {
+    final route =
+        '${_center.latitude},${_center.longitude};'
+        '${facility.position.latitude},${facility.position.longitude}';
+    final osm = Uri.https('www.openstreetmap.org', '/directions', {
+      'engine': 'fossgis_osrm_car',
+      'route': route,
+    });
+    final geo = Uri.parse(
+      'geo:${facility.position.latitude},${facility.position.longitude}'
+      '?q=${Uri.encodeComponent(facility.name)}',
+    );
+    if (await canLaunchUrl(osm)) {
+      await launchUrl(osm, mode: LaunchMode.externalApplication);
     } else if (await canLaunchUrl(geo)) {
       await launchUrl(geo, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
+    } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open maps for directions.')),
       );
     }
   }
 
+  Future<void> _openAttribution() async {
+    final uri = Uri.parse(_attributionUrl);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open OpenStreetMap attribution.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _recenter() async {
     await _locateUser(request: true);
-    if (_controller.isCompleted) {
-      final c = await _controller.future;
-      await c.animateCamera(CameraUpdate.newLatLngZoom(_center, 14.2));
-    }
     await _fetchNearby();
   }
 
   @override
   Widget build(BuildContext context) {
-    final visibleCount = _facilities.values.where((f) => _activeKinds.contains(f.kind)).length;
+    final visibleCount = _facilities.values
+        .where((f) => _activeKinds.contains(f.kind))
+        .length;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -363,7 +364,11 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                     color: AppColors.softBlue,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.map_rounded, color: AppColors.royal, size: 20),
+                  child: const Icon(
+                    Icons.map_rounded,
+                    color: AppColors.royal,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
@@ -381,8 +386,12 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'Hospitals, clinics, pharmacies & more around you',
-                        style: TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w500),
+                        'OpenStreetMap facilities around you',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
@@ -391,8 +400,16 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                   onPressed: _recenter,
                   tooltip: 'My location',
                   icon: _loadingLocation
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.my_location_rounded, color: AppColors.royal),
+                      ? const SizedBox(
+                          key: Key('nearby-map-location-loading'),
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(
+                          Icons.my_location_rounded,
+                          color: AppColors.royal,
+                        ),
                 ),
               ],
             ),
@@ -403,7 +420,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               children: [
-                for (final kind in _FacilityKind.values)
+                for (final kind in OsmFacilityKind.values)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: _FilterChip(
@@ -411,7 +428,8 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                       selected: _activeKinds.contains(kind),
                       onTap: () {
                         setState(() {
-                          if (_activeKinds.contains(kind) && _activeKinds.length > 1) {
+                          if (_activeKinds.contains(kind) &&
+                              _activeKinds.length > 1) {
                             _activeKinds.remove(kind);
                           } else {
                             _activeKinds.add(kind);
@@ -432,23 +450,45 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                 height: 240,
                 child: Stack(
                   children: [
-                    GoogleMap(
-                      initialCameraPosition: CameraPosition(target: _center, zoom: 13.6),
-                      onMapCreated: (c) {
-                        if (!_controller.isCompleted) _controller.complete(c);
-                      },
-                      myLocationEnabled: !_locationDenied,
-                      myLocationButtonEnabled: false,
-                      zoomControlsEnabled: false,
-                      mapToolbarEnabled: false,
-                      markers: _markers,
-                      onTap: (_) => setState(() => _selected = null),
+                    FlutterMap(
+                      mapController: _mapController,
+                      options: MapOptions(
+                        initialCenter: _center,
+                        initialZoom: 13.6,
+                        minZoom: 3,
+                        maxZoom: 19,
+                        onMapReady: () => _mapReady = true,
+                        onTap: (_, _) => setState(() => _selected = null),
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate: isFlutterTest
+                              ? 'https://example.com/{z}/{x}/{y}.png'
+                              : _tileUrl,
+                          userAgentPackageName: 'com.healthcare.emergency_app',
+                          maxNativeZoom: 19,
+                          tileDisplay: const TileDisplay.instantaneous(),
+                          tileProvider: isFlutterTest
+                              ? _TestTileProvider()
+                              : null,
+                        ),
+                        MarkerLayer(markers: _markers),
+                        SimpleAttributionLayer.singleLink(
+                          text: '© OpenStreetMap contributors',
+                          onTap: _openAttribution,
+                          backgroundColor: const Color(0xE6FFFFFF),
+                          foregroundColor: AppColors.muted,
+                        ),
+                      ],
                     ),
                     Positioned(
                       left: 10,
                       top: 10,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.95),
                           borderRadius: BorderRadius.circular(20),
@@ -457,11 +497,22 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle)),
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.success,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               '$visibleCount places nearby',
-                              style: const TextStyle(color: AppColors.ink, fontSize: 10, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ],
                         ),
@@ -469,9 +520,14 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                     ),
                     if (_loadingPlaces)
                       const Positioned(
+                        key: Key('nearby-map-places-loading'),
                         right: 10,
                         top: 10,
-                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       ),
                   ],
                 ),
@@ -483,7 +539,11 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               child: Text(
                 _placesMessage!,
-                style: const TextStyle(color: AppColors.muted, fontSize: 10, height: 1.35),
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 10,
+                  height: 1.35,
+                ),
               ),
             ),
           if (_locationDenied)
@@ -494,8 +554,13 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                 child: TextButton.icon(
                   onPressed: Geolocator.openAppSettings,
                   icon: const Icon(Icons.settings_rounded, size: 15),
-                  label: const Text('Open location settings', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  label: const Text(
+                    'Open location settings',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
                 ),
               ),
             ),
@@ -507,7 +572,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
                   ? _MapFooter(
                       key: const ValueKey('footer'),
                       onViewAll: widget.onViewAll,
-                      onRefresh: _fetchNearby,
+                      onRefresh: () => _fetchNearby(forceRefresh: true),
                     )
                   : _SelectedFacilityCard(
                       key: ValueKey(_selected!.id),
@@ -523,9 +588,53 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   }
 }
 
+class _TestTileProvider extends TileProvider {
+  @override
+  ImageProvider<Object> getImage(
+    TileCoordinates coordinates,
+    TileLayer options,
+  ) {
+    return MemoryImage(TileProvider.transparentImage);
+  }
+}
+
+class _MarkerIcon extends StatelessWidget {
+  const _MarkerIcon({
+    required this.color,
+    required this.icon,
+    required this.selected,
+  });
+
+  final Color color;
+  final IconData icon;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: selected ? color : Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 2),
+        boxShadow: AppShadows.card,
+      ),
+      child: Icon(
+        icon,
+        size: selected ? 18 : 15,
+        color: selected ? Colors.white : color,
+      ),
+    );
+  }
+}
+
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.kind, required this.selected, required this.onTap});
-  final _FacilityKind kind;
+  const _FilterChip({
+    required this.kind,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final OsmFacilityKind kind;
   final bool selected;
   final VoidCallback onTap;
 
@@ -540,16 +649,26 @@ class _FilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? color.withValues(alpha: 0.1) : AppColors.background,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? color.withValues(alpha: 0.4) : AppColors.border),
+          border: Border.all(
+            color: selected ? color.withValues(alpha: 0.4) : AppColors.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(kind.icon, size: 13, color: selected ? color : AppColors.muted),
+            Icon(
+              kind.icon,
+              size: 13,
+              color: selected ? color : AppColors.muted,
+            ),
             const SizedBox(width: 5),
             Text(
               kind.label,
-              style: TextStyle(color: selected ? color : AppColors.muted, fontSize: 10, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                color: selected ? color : AppColors.muted,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -559,7 +678,12 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _MapFooter extends StatelessWidget {
-  const _MapFooter({super.key, required this.onViewAll, required this.onRefresh});
+  const _MapFooter({
+    super.key,
+    required this.onViewAll,
+    required this.onRefresh,
+  });
+
   final VoidCallback? onViewAll;
   final VoidCallback onRefresh;
 
@@ -571,12 +695,17 @@ class _MapFooter extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('Refresh', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            label: const Text(
+              'Refresh',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.royal,
               side: const BorderSide(color: AppColors.border),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ),
@@ -585,10 +714,15 @@ class _MapFooter extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onViewAll,
             icon: const Icon(Icons.arrow_outward_rounded, size: 16),
-            label: const Text('View nearby', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            label: const Text(
+              'View nearby',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ),
@@ -605,7 +739,7 @@ class _SelectedFacilityCard extends StatelessWidget {
     required this.onClose,
   });
 
-  final _Facility facility;
+  final OsmFacility facility;
   final VoidCallback onDirections;
   final VoidCallback onClose;
 
@@ -627,7 +761,11 @@ class _SelectedFacilityCard extends StatelessWidget {
               color: facility.kind.color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(facility.kind.icon, color: facility.kind.color, size: 20),
+            child: Icon(
+              facility.kind.icon,
+              color: facility.kind.color,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -639,14 +777,22 @@ class _SelectedFacilityCard extends StatelessWidget {
                   facility.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.ink, fontSize: 12.5, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   facility.vicinity,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 10, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -655,13 +801,25 @@ class _SelectedFacilityCard extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: onDirections,
             icon: const Icon(Icons.directions_rounded, size: 16),
-            label: const Text('Directions', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+            label: const Text(
+              'Directions',
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+            ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
-          IconButton(onPressed: onClose, icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.muted)),
+          IconButton(
+            onPressed: onClose,
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: AppColors.muted,
+            ),
+          ),
         ],
       ),
     );

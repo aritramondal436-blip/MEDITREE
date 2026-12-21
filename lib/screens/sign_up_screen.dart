@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 import '../widgets/auth/auth_background.dart';
+import '../widgets/auth/auth_card.dart';
 import '../widgets/auth/auth_decorations.dart';
 import '../widgets/auth/auth_divider.dart';
 import '../widgets/auth/auth_google_button.dart';
 import '../widgets/auth/auth_primary_button.dart';
+import '../widgets/auth/auth_stethoscope_illustration.dart';
 import '../widgets/auth/auth_text_field.dart';
 import '../widgets/auth/medicare_logo.dart';
 import 'login_screen.dart';
@@ -53,9 +55,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _focus(FocusNode node) => FocusScope.of(context).requestFocus(node);
@@ -80,9 +81,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final String password = _passwordController.text;
     final String confirm = _confirmController.text;
 
-    final bool validEmail = RegExp(
-      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-    ).hasMatch(email);
+    final bool validEmail = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+        .hasMatch(email);
     final bool validPhone =
         RegExp(r'^\+?[\d\s-]{7,15}$').hasMatch(phone) &&
         phone.replaceAll(RegExp(r'\D'), '').length >= 7;
@@ -125,175 +125,195 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Size viewport = MediaQuery.sizeOf(context);
+    final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final double illustrationHeight = (viewport.height * 0.17).clamp(
+      108.0,
+      150.0,
+    );
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
           const AuthBackground(),
           const AuthDecorations(),
-          Positioned.fill(
-            child: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 34),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 430),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: _BackButton(onPressed: _goBack),
-                            ),
-                            const MedicareLogo(),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'Create Your Account',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.darkNavy,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.8,
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _BackButton(onPressed: _goBack),
                           ),
+                          const MedicareLogo(iconSize: 44, titleSize: 25),
+                        ],
+                      ),
+                      SizedBox(height: illustrationHeight * 0.1),
+                      SizedBox(
+                        height: illustrationHeight,
+                        child: const Center(
+                          child: AuthStethoscopeIllustration(),
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Join MediCare for better health care',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        AuthTextField(
-                          key: const Key('signup-name'),
-                          controller: _nameController,
-                          focusNode: _nameFocus,
-                          hint: 'Full Name',
-                          icon: Icons.person_outline_rounded,
-                          errorText: _nameError,
-                          textInputAction: TextInputAction.next,
-                          onSubmitted: (_) => _focus(_emailFocus),
-                        ),
-                        const SizedBox(height: 12),
-                        AuthTextField(
-                          key: const Key('signup-email'),
-                          controller: _emailController,
-                          focusNode: _emailFocus,
-                          hint: 'Email Address',
-                          icon: Icons.mail_outline_rounded,
-                          errorText: _emailError,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          onSubmitted: (_) => _focus(_phoneFocus),
-                        ),
-                        const SizedBox(height: 12),
-                        AuthTextField(
-                          key: const Key('signup-phone'),
-                          controller: _phoneController,
-                          focusNode: _phoneFocus,
-                          hint: 'Phone Number',
-                          icon: Icons.phone_outlined,
-                          errorText: _phoneError,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          onSubmitted: (_) => _focus(_passwordFocus),
-                        ),
-                        const SizedBox(height: 12),
-                        AuthTextField(
-                          key: const Key('signup-password'),
-                          controller: _passwordController,
-                          focusNode: _passwordFocus,
-                          hint: 'Password',
-                          icon: Icons.lock_outline_rounded,
-                          errorText: _passwordError,
-                          obscureText: true,
-                          hasVisibilityToggle: true,
-                          visibilityToggleKey: const Key(
-                            'signup-password-visibility-toggle',
-                          ),
-                          textInputAction: TextInputAction.next,
-                          onSubmitted: (_) => _focus(_confirmFocus),
-                        ),
-                        const SizedBox(height: 12),
-                        AuthTextField(
-                          key: const Key('signup-confirm-password'),
-                          controller: _confirmController,
-                          focusNode: _confirmFocus,
-                          hint: 'Confirm Password',
-                          icon: Icons.lock_outline_rounded,
-                          errorText: _confirmError,
-                          obscureText: true,
-                          hasVisibilityToggle: true,
-                          visibilityToggleKey: const Key(
-                            'signup-confirm-visibility-toggle',
-                          ),
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submit(),
-                        ),
-                        const SizedBox(height: 22),
-                        AuthPrimaryButton(
-                          label: 'Sign Up →',
-                          onPressed: _submit,
-                        ),
-                        const SizedBox(height: 24),
-                        const AuthDivider(),
-                        const SizedBox(height: 18),
-                        AuthGoogleButton(onTap: _handleGoogleSignUp),
-                        const SizedBox(height: 22),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                      ),
+                      SizedBox(height: illustrationHeight * 0.08),
+                      AuthCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
-                              'Already have an account?',
+                              'Create Your Account',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.darkNavy,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Join MediCare for better health care',
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AppColors.muted,
-                                fontSize: 12.5,
+                                fontSize: 12.8,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            TextButton(
-                              onPressed: _goToLogin,
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.deepEmerald,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                            const SizedBox(height: 22),
+                            AuthTextField(
+                              key: const Key('signup-name'),
+                              controller: _nameController,
+                              focusNode: _nameFocus,
+                              hint: 'Full Name',
+                              icon: Icons.person_outline_rounded,
+                              errorText: _nameError,
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (_) => _focus(_emailFocus),
+                            ),
+                            const SizedBox(height: 12),
+                            AuthTextField(
+                              key: const Key('signup-email'),
+                              controller: _emailController,
+                              focusNode: _emailFocus,
+                              hint: 'Email Address',
+                              icon: Icons.mail_outline_rounded,
+                              errorText: _emailError,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (_) => _focus(_phoneFocus),
+                            ),
+                            const SizedBox(height: 12),
+                            AuthTextField(
+                              key: const Key('signup-phone'),
+                              controller: _phoneController,
+                              focusNode: _phoneFocus,
+                              hint: 'Phone Number',
+                              icon: Icons.phone_outlined,
+                              errorText: _phoneError,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (_) => _focus(_passwordFocus),
+                            ),
+                            const SizedBox(height: 12),
+                            AuthTextField(
+                              key: const Key('signup-password'),
+                              controller: _passwordController,
+                              focusNode: _passwordFocus,
+                              hint: 'Password',
+                              icon: Icons.lock_outline_rounded,
+                              errorText: _passwordError,
+                              obscureText: true,
+                              hasVisibilityToggle: true,
+                              visibilityToggleKey: const Key(
+                                'signup-password-visibility-toggle',
+                              ),
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (_) => _focus(_confirmFocus),
+                            ),
+                            const SizedBox(height: 12),
+                            AuthTextField(
+                              key: const Key('signup-confirm-password'),
+                              controller: _confirmController,
+                              focusNode: _confirmFocus,
+                              hint: 'Confirm Password',
+                              icon: Icons.lock_outline_rounded,
+                              errorText: _confirmError,
+                              obscureText: true,
+                              hasVisibilityToggle: true,
+                              visibilityToggleKey: const Key(
+                                'signup-confirm-visibility-toggle',
+                              ),
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _submit(),
+                            ),
+                            const SizedBox(height: 20),
+                            AuthPrimaryButton(
+                              label: 'Sign Up →',
+                              icon: Icons.person_add_alt_1_rounded,
+                              onPressed: _submit,
+                            ),
+                            const SizedBox(height: 20),
+                            const AuthDivider(),
+                            const SizedBox(height: 16),
+                            AuthGoogleButton(onTap: _handleGoogleSignUp),
+                            const SizedBox(height: 18),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                const Text(
+                                  'Already have an account?',
+                                  style: TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Login',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
+                                TextButton(
+                                  onPressed: _goToLogin,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.deepEmerald,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
                                     ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 15,
-                                    color: Color(0xFF0E6B63),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Login',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      SizedBox(width: 4),
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 15,
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 20),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

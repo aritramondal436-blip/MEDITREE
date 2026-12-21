@@ -9,6 +9,7 @@ import '../widgets/featured_service_banner.dart';
 import '../widgets/hero_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/home_service_tile.dart';
+import '../widgets/nearby_care_map.dart';
 import '../widgets/section_header.dart';
 import '../widgets/service_illustration.dart';
 import 'notifications_screen.dart';
@@ -92,6 +93,11 @@ class HomeScreen extends StatelessWidget {
                   FeaturedServiceCards(
                     onNurse: () => _openService(context, ServiceType.nurses),
                     onBookTest: () => _openService(context, ServiceType.tests),
+                  ),
+                  const SizedBox(height: 24),
+                  NearbyCareMapSection(
+                    onViewAll: () =>
+                        _openService(context, ServiceType.hospitals),
                   ),
                   const SizedBox(height: 24),
                   const BenefitsStrip(
@@ -195,7 +201,9 @@ class _ServicesRow extends StatelessWidget {
                   icon: services[i].icon,
                   primary: services[i].primary,
                   secondary: services[i].secondary,
-                  badge: services[i].type == ServiceType.pharmacy ? 'New' : null,
+                  badge: services[i].type == ServiceType.pharmacy
+                      ? 'New'
+                      : null,
                   onTap: () => onTap(services[i].type),
                 ),
               ),

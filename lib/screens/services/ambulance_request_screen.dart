@@ -56,7 +56,9 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        _showMessage('Location services are off. Enter the pickup address manually.');
+        _showMessage(
+          'Location services are off. Enter the pickup address manually.',
+        );
         return;
       }
       var permission = await Geolocator.checkPermission();
@@ -65,7 +67,9 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        _showMessage('Location permission is needed to share your GPS position.');
+        _showMessage(
+          'Location permission is needed to share your GPS position.',
+        );
         return;
       }
       final position = await Geolocator.getCurrentPosition(
@@ -78,12 +82,17 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       setState(() {
         _latitude = position.latitude;
         _longitude = position.longitude;
+        final latitude = position.latitude.toStringAsFixed(7);
+        final longitude = position.longitude.toStringAsFixed(7);
         _locationUrl =
-            'https://www.google.com/maps/search/?api=1&query=${position.latitude},${position.longitude}';
+            'https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude'
+            '#map=16/$latitude/$longitude';
       });
       _showMessage('Current location added to this request.');
     } catch (_) {
-      _showMessage('Could not get your location. Enter the pickup address manually.');
+      _showMessage(
+        'Could not get your location. Enter the pickup address manually.',
+      );
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -100,7 +109,8 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _submitRequest() {
@@ -142,9 +152,8 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.pop(context);
-              Navigator.of(context).push(
-                premiumRoute(const AmbulanceRequestsScreen()),
-              );
+              Navigator.of(context)
+                  .push(premiumRoute(const AmbulanceRequestsScreen()));
             },
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('Track request'),
@@ -284,13 +293,17 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _locating ? null : _locateMe,
                           icon: const Icon(Icons.my_location_rounded, size: 16),
-                          label: Text(_locating ? 'Locating...' : 'Use current location'),
+                          label: Text(
+                            _locating ? 'Locating...' : 'Use current location',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _locationUrl == null ? null : _shareLocation,
+                          onPressed: _locationUrl == null
+                              ? null
+                              : _shareLocation,
                           icon: const Icon(Icons.share_rounded, size: 16),
                           label: const Text('Share location'),
                         ),

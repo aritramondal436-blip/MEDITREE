@@ -51,8 +51,6 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MediCare uses your location to show nearby hospitals, clinics, pharmacies and diagnostic centres.</string>
-	<key>GMS_API_KEY</key>
-	<string>YOUR_GOOGLE_MAPS_IOS_API_KEY_HERE</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

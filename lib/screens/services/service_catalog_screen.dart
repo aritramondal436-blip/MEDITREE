@@ -31,7 +31,11 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     super.dispose();
   }
 
-  void _openBooking(CatalogEntry entry, {String? initialTime, String? initialRequirement}) {
+  void _openBooking(
+    CatalogEntry entry, {
+    String? initialTime,
+    String? initialRequirement,
+  }) {
     final isTest = widget.config.type == ServiceType.tests;
     Navigator.of(context).push(
       premiumRoute(
@@ -41,12 +45,16 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
           subtitle: entry.subtitle,
           price: entry.price,
           actionLabel: widget.config.actionLabel,
-          availableSlots: entry.availableSlots.isEmpty ? null : entry.availableSlots,
+          availableSlots: entry.availableSlots.isEmpty
+              ? null
+              : entry.availableSlots,
           initialTime: initialTime,
           serviceRequirementOptions: entry.serviceOptions,
           initialRequirement: initialRequirement,
           labOptions: isTest ? entry.availableLabs : const [],
-          homeCollectionAvailable: isTest ? entry.homeCollectionAvailable : true,
+          homeCollectionAvailable: isTest
+              ? entry.homeCollectionAvailable
+              : true,
         ),
       ),
     );
@@ -54,7 +62,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
 
   void _openDoctorDetails(CatalogEntry entry) {
     final config = widget.config;
-    String? selectedSlot = entry.availableSlots.isNotEmpty ? entry.availableSlots.first : null;
+    String? selectedSlot = entry.availableSlots.isNotEmpty
+        ? entry.availableSlots.first
+        : null;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -72,25 +82,75 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                   children: [
                     Row(
                       children: [
-                        GradientIcon(icon: entry.icon, primary: config.primary, secondary: config.secondary, size: 52, radius: 16, glow: false),
+                        GradientIcon(
+                          icon: entry.icon,
+                          primary: config.primary,
+                          secondary: config.secondary,
+                          size: 52,
+                          radius: 16,
+                          glow: false,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(entry.title, style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                            const SizedBox(height: 2),
-                            Text(entry.specialization ?? entry.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
-                          ]),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.title,
+                                style: const TextStyle(
+                                  color: AppColors.ink,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                entry.specialization ?? entry.subtitle,
+                                style: const TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(entry.price, style: TextStyle(color: config.primary, fontSize: 14, fontWeight: FontWeight.w800)),
+                        Text(
+                          entry.price,
+                          style: TextStyle(
+                            color: config.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _DetailLine(label: 'Qualification', value: entry.qualification ?? '-'),
-                    _DetailLine(label: 'Experience', value: entry.experience ?? '-'),
+                    _DetailLine(
+                      label: 'Qualification',
+                      value: entry.qualification ?? '-',
+                    ),
+                    _DetailLine(
+                      label: 'Experience',
+                      value: entry.experience ?? '-',
+                    ),
                     _DetailLine(label: 'Consultation fee', value: entry.price),
-                    _DetailLine(label: 'Rating', value: entry.rating > 0 ? '${entry.rating.toStringAsFixed(1)} / 5.0' : '-'),
+                    _DetailLine(
+                      label: 'Rating',
+                      value: entry.rating > 0
+                          ? '${entry.rating.toStringAsFixed(1)} / 5.0'
+                          : '-',
+                    ),
                     const SizedBox(height: 12),
-                    const Text('Available appointment slots', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'Available appointment slots',
+                      style: TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -100,10 +160,23 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                           ChoiceChip(
                             label: Text(slot),
                             selected: selectedSlot == slot,
-                            onSelected: (_) => setSheetState(() => selectedSlot = slot),
-                            selectedColor: config.primary.withValues(alpha: 0.12),
-                            labelStyle: TextStyle(color: selectedSlot == slot ? config.primary : AppColors.mutedNavy, fontSize: 11, fontWeight: FontWeight.w700),
-                            side: BorderSide(color: selectedSlot == slot ? config.primary : AppColors.border),
+                            onSelected: (_) =>
+                                setSheetState(() => selectedSlot = slot),
+                            selectedColor: config.primary.withValues(
+                              alpha: 0.12,
+                            ),
+                            labelStyle: TextStyle(
+                              color: selectedSlot == slot
+                                  ? config.primary
+                                  : AppColors.mutedNavy,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            side: BorderSide(
+                              color: selectedSlot == slot
+                                  ? config.primary
+                                  : AppColors.border,
+                            ),
                             showCheckmark: false,
                           ),
                       ],
@@ -116,7 +189,13 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                           Navigator.pop(sheetContext);
                           _openBooking(entry, initialTime: selectedSlot);
                         },
-                        style: FilledButton.styleFrom(backgroundColor: config.primary, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: config.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         child: const Text('Book appointment'),
                       ),
                     ),
@@ -135,70 +214,224 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     final isHospital = widget.config.type == ServiceType.hospitals;
     final isNurse = widget.config.type == ServiceType.nurses;
     final isTest = widget.config.type == ServiceType.tests;
-    Navigator.of(context).push(premiumRoute(_BookingHistoryScreen(
-      serviceType: widget.config.type,
-      title: isDoctor
-          ? 'Doctor booking history'
-          : isHospital
+    Navigator.of(context).push(
+      premiumRoute(
+        _BookingHistoryScreen(
+          serviceType: widget.config.type,
+          title: isDoctor
+              ? 'Doctor booking history'
+              : isHospital
               ? 'Hospital booking history'
               : isNurse
-                  ? 'Nursing booking status'
-                  : isTest
-                      ? 'Test booking history'
-                      : 'Booking history',
-    )));
+              ? 'Nursing booking status'
+              : isTest
+              ? 'Test booking history'
+              : 'Booking history',
+        ),
+      ),
+    );
   }
 
   void _openNurseDetails(CatalogEntry entry) {
     final config = widget.config;
-    String? selectedSlot = entry.availableSlots.isNotEmpty ? entry.availableSlots.first : null;
-    String? selectedRequirement = entry.serviceOptions.isNotEmpty ? entry.serviceOptions.first : null;
+    String? selectedSlot = entry.availableSlots.isNotEmpty
+        ? entry.availableSlots.first
+        : null;
+    String? selectedRequirement = entry.serviceOptions.isNotEmpty
+        ? entry.serviceOptions.first
+        : null;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        return SafeArea(top: false, child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              GradientIcon(icon: entry.icon, primary: config.primary, secondary: config.secondary, size: 52, radius: 16, glow: false),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(entry.title, style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
-                Text(entry.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
-              ])),
-              Text(entry.price, style: TextStyle(color: config.primary, fontSize: 13, fontWeight: FontWeight.w800)),
-            ]),
-            const SizedBox(height: 14),
-            _DetailLine(label: 'Experience', value: entry.experience ?? '-'),
-            _DetailLine(label: 'Contact', value: entry.contactNumber ?? 'Available after assignment'),
-            _DetailLine(label: 'Rating', value: entry.rating > 0 ? '${entry.rating.toStringAsFixed(1)} / 5.0' : '-'),
-            const SizedBox(height: 8),
-            const Text('Service requirements', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [for (final s in entry.serviceOptions)
-              ChoiceChip(label: Text(s), selected: selectedRequirement == s, onSelected: (_) => setSheetState(() => selectedRequirement = s), selectedColor: config.primary.withValues(alpha: 0.12), labelStyle: TextStyle(color: selectedRequirement == s ? config.primary : AppColors.mutedNavy, fontSize: 11, fontWeight: FontWeight.w700), side: BorderSide(color: selectedRequirement == s ? config.primary : AppColors.border), showCheckmark: false)]),
-            const SizedBox(height: 12),
-            const Text('Available time slots', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [for (final slot in entry.availableSlots)
-              ChoiceChip(label: Text(slot), selected: selectedSlot == slot, onSelected: (_) => setSheetState(() => selectedSlot = slot), selectedColor: config.primary.withValues(alpha: 0.12), labelStyle: TextStyle(color: selectedSlot == slot ? config.primary : AppColors.mutedNavy, fontSize: 11, fontWeight: FontWeight.w700), side: BorderSide(color: selectedSlot == slot ? config.primary : AppColors.border), showCheckmark: false)]),
-            const SizedBox(height: 14),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: entry.contactNumber == null ? null : () => _callNumber(entry.contactNumber!), icon: const Icon(Icons.call_rounded, size: 16), label: const Text('Contact'))),
-              const SizedBox(width: 10),
-              Expanded(child: FilledButton(onPressed: () { Navigator.pop(sheetContext); _openBooking(entry, initialTime: selectedSlot, initialRequirement: selectedRequirement); }, style: FilledButton.styleFrom(backgroundColor: config.primary), child: const Text('Request service'))),
-            ]),
-          ]),
-        ));
-      }),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      GradientIcon(
+                        icon: entry.icon,
+                        primary: config.primary,
+                        secondary: config.secondary,
+                        size: 52,
+                        radius: 16,
+                        glow: false,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.title,
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              entry.subtitle,
+                              style: const TextStyle(
+                                color: AppColors.muted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        entry.price,
+                        style: TextStyle(
+                          color: config.primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _DetailLine(
+                    label: 'Experience',
+                    value: entry.experience ?? '-',
+                  ),
+                  _DetailLine(
+                    label: 'Contact',
+                    value: entry.contactNumber ?? 'Available after assignment',
+                  ),
+                  _DetailLine(
+                    label: 'Rating',
+                    value: entry.rating > 0
+                        ? '${entry.rating.toStringAsFixed(1)} / 5.0'
+                        : '-',
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Service requirements',
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final s in entry.serviceOptions)
+                        ChoiceChip(
+                          label: Text(s),
+                          selected: selectedRequirement == s,
+                          onSelected: (_) =>
+                              setSheetState(() => selectedRequirement = s),
+                          selectedColor: config.primary.withValues(alpha: 0.12),
+                          labelStyle: TextStyle(
+                            color: selectedRequirement == s
+                                ? config.primary
+                                : AppColors.mutedNavy,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          side: BorderSide(
+                            color: selectedRequirement == s
+                                ? config.primary
+                                : AppColors.border,
+                          ),
+                          showCheckmark: false,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Available time slots',
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final slot in entry.availableSlots)
+                        ChoiceChip(
+                          label: Text(slot),
+                          selected: selectedSlot == slot,
+                          onSelected: (_) =>
+                              setSheetState(() => selectedSlot = slot),
+                          selectedColor: config.primary.withValues(alpha: 0.12),
+                          labelStyle: TextStyle(
+                            color: selectedSlot == slot
+                                ? config.primary
+                                : AppColors.mutedNavy,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          side: BorderSide(
+                            color: selectedSlot == slot
+                                ? config.primary
+                                : AppColors.border,
+                          ),
+                          showCheckmark: false,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: entry.contactNumber == null
+                              ? null
+                              : () => _callNumber(entry.contactNumber!),
+                          icon: const Icon(Icons.call_rounded, size: 16),
+                          label: const Text('Contact'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _openBooking(
+                              entry,
+                              initialTime: selectedSlot,
+                              initialRequirement: selectedRequirement,
+                            );
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: config.primary,
+                          ),
+                          child: const Text('Request service'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
   void _openTestDetails(CatalogEntry entry) {
     final config = widget.config;
-    String? selectedLab = entry.availableLabs.isNotEmpty ? entry.availableLabs.first : null;
+    String? selectedLab = entry.availableLabs.isNotEmpty
+        ? entry.availableLabs.first
+        : null;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -216,25 +449,72 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                   children: [
                     Row(
                       children: [
-                        GradientIcon(icon: entry.icon, primary: config.primary, secondary: config.secondary, size: 52, radius: 16, glow: false),
+                        GradientIcon(
+                          icon: entry.icon,
+                          primary: config.primary,
+                          secondary: config.secondary,
+                          size: 52,
+                          radius: 16,
+                          glow: false,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(entry.title, style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                            const SizedBox(height: 2),
-                            Text(entry.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
-                          ]),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.title,
+                                style: const TextStyle(
+                                  color: AppColors.ink,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                entry.subtitle,
+                                style: const TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(entry.price, style: TextStyle(color: config.primary, fontSize: 14, fontWeight: FontWeight.w800)),
+                        Text(
+                          entry.price,
+                          style: TextStyle(
+                            color: config.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
                     _DetailLine(label: 'Price', value: entry.price),
-                    _DetailLine(label: 'Home collection', value: entry.homeCollectionAvailable ? 'Available' : 'Not available'),
-                    _DetailLine(label: 'Details', value: entry.medicineInfo ?? entry.subtitle),
+                    _DetailLine(
+                      label: 'Home collection',
+                      value: entry.homeCollectionAvailable
+                          ? 'Available'
+                          : 'Not available',
+                    ),
+                    _DetailLine(
+                      label: 'Details',
+                      value: entry.medicineInfo ?? entry.subtitle,
+                    ),
                     const SizedBox(height: 10),
                     if (entry.availableLabs.isNotEmpty) ...[
-                      const Text('Select laboratory', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                      const Text(
+                        'Select laboratory',
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -244,10 +524,23 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                             ChoiceChip(
                               label: Text(lab),
                               selected: selectedLab == lab,
-                              onSelected: (_) => setSheetState(() => selectedLab = lab),
-                              selectedColor: config.primary.withValues(alpha: 0.12),
-                              labelStyle: TextStyle(color: selectedLab == lab ? config.primary : AppColors.mutedNavy, fontSize: 11, fontWeight: FontWeight.w700),
-                              side: BorderSide(color: selectedLab == lab ? config.primary : AppColors.border),
+                              onSelected: (_) =>
+                                  setSheetState(() => selectedLab = lab),
+                              selectedColor: config.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                              labelStyle: TextStyle(
+                                color: selectedLab == lab
+                                    ? config.primary
+                                    : AppColors.mutedNavy,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              side: BorderSide(
+                                color: selectedLab == lab
+                                    ? config.primary
+                                    : AppColors.border,
+                              ),
                               showCheckmark: false,
                             ),
                         ],
@@ -273,12 +566,19 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                                 price: entry.price,
                                 actionLabel: widget.config.actionLabel,
                                 labOptions: orderedLabs,
-                                homeCollectionAvailable: entry.homeCollectionAvailable,
+                                homeCollectionAvailable:
+                                    entry.homeCollectionAvailable,
                               ),
                             ),
                           );
                         },
-                        style: FilledButton.styleFrom(backgroundColor: config.primary, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: config.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         child: const Text('Book test'),
                       ),
                     ),
@@ -302,39 +602,117 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              GradientIcon(icon: entry.icon, primary: config.primary, secondary: config.secondary, size: 52, radius: 16, glow: false),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(entry.title, style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                Text(entry.price, style: TextStyle(color: config.primary, fontSize: 14, fontWeight: FontWeight.w800)),
-              ])),
-            ]),
-            const SizedBox(height: 14),
-            Text(entry.medicineInfo ?? entry.subtitle, style: const TextStyle(color: AppColors.mutedNavy, fontSize: 12.5, height: 1.45)),
-            const SizedBox(height: 10),
-            _DetailLine(label: 'Availability', value: entry.inStock ? 'In stock' : 'Out of stock'),
-            _DetailLine(label: 'Prescription', value: entry.requiresPrescription ? 'Required (valid prescription)' : 'Not required'),
-            _DetailLine(label: 'Unit', value: entry.unitLabel ?? 'Item'),
-            const SizedBox(height: 8),
-            Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: AppColors.aquaMist, borderRadius: BorderRadius.circular(12)),
-              child: const Text('Prescription medicines are dispensed only against a valid prescription, as per applicable pharmacy regulations.', style: TextStyle(color: AppColors.mutedNavy, fontSize: 10.5, height: 1.4))),
-            const SizedBox(height: 14),
-            SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: !entry.inStock ? null : () { Navigator.pop(sheetContext); Navigator.of(context).push(premiumRoute(PharmacyOrderScreen(entry: entry))); },
-              style: FilledButton.styleFrom(backgroundColor: config.primary, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              child: Text(entry.inStock ? 'Place order' : 'Out of stock'),
-            )),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  GradientIcon(
+                    icon: entry.icon,
+                    primary: config.primary,
+                    secondary: config.secondary,
+                    size: 52,
+                    radius: 16,
+                    glow: false,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.title,
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          entry.price,
+                          style: TextStyle(
+                            color: config.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                entry.medicineInfo ?? entry.subtitle,
+                style: const TextStyle(
+                  color: AppColors.mutedNavy,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _DetailLine(
+                label: 'Availability',
+                value: entry.inStock ? 'In stock' : 'Out of stock',
+              ),
+              _DetailLine(
+                label: 'Prescription',
+                value: entry.requiresPrescription
+                    ? 'Required (valid prescription)'
+                    : 'Not required',
+              ),
+              _DetailLine(label: 'Unit', value: entry.unitLabel ?? 'Item'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.aquaMist,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Prescription medicines are dispensed only against a valid prescription, as per applicable pharmacy regulations.',
+                  style: TextStyle(
+                    color: AppColors.mutedNavy,
+                    fontSize: 10.5,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: !entry.inStock
+                      ? null
+                      : () {
+                          Navigator.pop(sheetContext);
+                          Navigator.of(context).push(
+                            premiumRoute(PharmacyOrderScreen(entry: entry)),
+                          );
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: config.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(entry.inStock ? 'Place order' : 'Out of stock'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _openMap(String address) async {
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+    final uri = Uri.https('www.openstreetmap.org', '/search', {
+      'query': address,
+    });
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
@@ -346,7 +724,12 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
   void _openHospitalDetails(CatalogEntry entry) {
     final config = widget.config;
     final doctors = entry.associatedDoctors
-        .map((name) => doctorCatalog.entries.where((d) => d.title == name).cast<CatalogEntry?>().firstWhere((e) => e != null, orElse: () => null))
+        .map(
+          (name) => doctorCatalog.entries
+              .where((d) => d.title == name)
+              .cast<CatalogEntry?>()
+              .firstWhere((e) => e != null, orElse: () => null),
+        )
         .whereType<CatalogEntry>()
         .toList();
     showModalBottomSheet<void>(
@@ -362,54 +745,186 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  GradientIcon(icon: entry.icon, primary: config.primary, secondary: config.secondary, size: 52, radius: 16, glow: false),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(entry.title, style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                    const SizedBox(height: 2),
-                    Text(entry.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
-                  ])),
-                ]),
+                Row(
+                  children: [
+                    GradientIcon(
+                      icon: entry.icon,
+                      primary: config.primary,
+                      secondary: config.secondary,
+                      size: 52,
+                      radius: 16,
+                      glow: false,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.title,
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.subtitle,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 14),
                 _DetailLine(label: 'Address', value: entry.address ?? '-'),
-                _DetailLine(label: 'Contact', value: entry.contactNumber ?? '-'),
-                _DetailLine(label: 'Distance', value: entry.distanceKm != null ? '${entry.distanceKm!.toStringAsFixed(1)} km away' : '-'),
-                _DetailLine(label: 'Rating', value: entry.rating > 0 ? '${entry.rating.toStringAsFixed(1)} / 5.0' : '-'),
+                _DetailLine(
+                  label: 'Contact',
+                  value: entry.contactNumber ?? '-',
+                ),
+                _DetailLine(
+                  label: 'Distance',
+                  value: entry.distanceKm != null
+                      ? '${entry.distanceKm!.toStringAsFixed(1)} km away'
+                      : '-',
+                ),
+                _DetailLine(
+                  label: 'Rating',
+                  value: entry.rating > 0
+                      ? '${entry.rating.toStringAsFixed(1)} / 5.0'
+                      : '-',
+                ),
                 const SizedBox(height: 8),
-                const Text('Facilities', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                const Text(
+                  'Facilities',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [for (final f in entry.facilities) AppChip(label: f, color: config.primary, dense: true)]),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final f in entry.facilities)
+                      AppChip(label: f, color: config.primary, dense: true),
+                  ],
+                ),
                 const SizedBox(height: 14),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: entry.contactNumber == null ? null : () => _callNumber(entry.contactNumber!), icon: const Icon(Icons.call_rounded, size: 16), label: const Text('Call'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: OutlinedButton.icon(onPressed: entry.address == null ? null : () => _openMap(entry.address!), icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Map'))),
-                ]),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: entry.contactNumber == null
+                            ? null
+                            : () => _callNumber(entry.contactNumber!),
+                        icon: const Icon(Icons.call_rounded, size: 16),
+                        label: const Text('Call'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: entry.address == null
+                            ? null
+                            : () => _openMap(entry.address!),
+                        icon: const Icon(Icons.map_outlined, size: 16),
+                        label: const Text('Map'),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
-                const Text('Associated doctors', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                const Text(
+                  'Associated doctors',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 if (doctors.isEmpty)
-                  const Text('Doctor information will be available soon.', style: TextStyle(color: AppColors.muted, fontSize: 11.5))
+                  const Text(
+                    'Doctor information will be available soon.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 11.5),
+                  )
                 else
-                  ...doctors.map((d) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(12)),
-                        child: Row(children: [
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(d.title, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w700)),
-                            Text('${d.specialization ?? ''} • ${d.price}', style: const TextStyle(color: AppColors.mutedNavy, fontSize: 10.5)),
-                          ])),
-                          TextButton(onPressed: () { Navigator.pop(sheetContext); _openBooking(d, initialTime: d.availableSlots.isNotEmpty ? d.availableSlots.first : null); }, child: const Text('Book')),
-                        ]),
-                      )),
+                  ...doctors.map(
+                    (d) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  d.title,
+                                  style: const TextStyle(
+                                    color: AppColors.ink,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '${d.specialization ?? ''} • ${d.price}',
+                                  style: const TextStyle(
+                                    color: AppColors.mutedNavy,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                              _openBooking(
+                                d,
+                                initialTime: d.availableSlots.isNotEmpty
+                                    ? d.availableSlots.first
+                                    : null,
+                              );
+                            },
+                            child: const Text('Book'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 10),
-                SizedBox(width: double.infinity, child: FilledButton(
-                  onPressed: () { Navigator.pop(sheetContext); _openBooking(entry); },
-                  style: FilledButton.styleFrom(backgroundColor: config.primary, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  child: const Text('Request appointment'),
-                )),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _openBooking(entry);
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: config.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Request appointment'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -429,13 +944,20 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     final selectedLabel = config.filters[_selectedFilter];
     final query = _searchController.text.trim().toLowerCase();
     final entries = config.entries.where((entry) {
-      final matchesFilter = selectedLabel == 'All' || entry.tags.contains(selectedLabel) || entry.specialization == selectedLabel;
-      final haystack = '${entry.title} ${entry.subtitle} ${entry.specialization ?? ''} ${entry.qualification ?? ''} ${entry.address ?? ''} ${entry.facilities.join(' ')} ${entry.associatedDoctors.join(' ')} ${entry.medicineInfo ?? ''} ${entry.serviceOptions.join(' ')} ${entry.availableLabs.join(' ')} ${entry.tags.join(' ')}'.toLowerCase();
+      final matchesFilter =
+          selectedLabel == 'All' ||
+          entry.tags.contains(selectedLabel) ||
+          entry.specialization == selectedLabel;
+      final haystack =
+          '${entry.title} ${entry.subtitle} ${entry.specialization ?? ''} ${entry.qualification ?? ''} ${entry.address ?? ''} ${entry.facilities.join(' ')} ${entry.associatedDoctors.join(' ')} ${entry.medicineInfo ?? ''} ${entry.serviceOptions.join(' ')} ${entry.availableLabs.join(' ')} ${entry.tags.join(' ')}'
+              .toLowerCase();
       final matchesQuery = query.isEmpty || haystack.contains(query);
       return matchesFilter && matchesQuery;
     }).toList();
     if (isHospital) {
-      entries.sort((a, b) => (a.distanceKm ?? 999).compareTo(b.distanceKm ?? 999));
+      entries.sort(
+        (a, b) => (a.distanceKm ?? 999).compareTo(b.distanceKm ?? 999),
+      );
     }
 
     return Scaffold(
@@ -455,44 +977,54 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                     title: isDoctor
                         ? 'Find a doctor'
                         : isHospital
-                            ? 'Nearby hospitals'
-                            : isPharmacy
-                                ? 'Find medicines'
-                                : isNurse
-                                    ? 'Find nursing professionals'
-                                    : isTest
-                                        ? 'Find blood tests'
-                                        : 'Available care',
+                        ? 'Nearby hospitals'
+                        : isPharmacy
+                        ? 'Find medicines'
+                        : isNurse
+                        ? 'Find nursing professionals'
+                        : isTest
+                        ? 'Find blood tests'
+                        : 'Available care',
                     subtitle: isDoctor
                         ? 'Search, compare and book specialists'
                         : isHospital
-                            ? 'Sorted by nearest distance'
-                            : isPharmacy
-                                ? 'Search medicines and place orders'
-                                : isNurse
-                                    ? 'Request home nursing care and track status'
-                                    : isTest
-                                        ? 'Search tests, compare prices and book labs'
-                                        : 'Verified providers near you',
+                        ? 'Sorted by nearest distance'
+                        : isPharmacy
+                        ? 'Search medicines and place orders'
+                        : isNurse
+                        ? 'Request home nursing care and track status'
+                        : isTest
+                        ? 'Search tests, compare prices and book labs'
+                        : 'Verified providers near you',
                     actionLabel: (isDoctor || isHospital || isNurse || isTest)
                         ? 'History'
                         : (isPharmacy ? 'My orders' : null),
                     onAction: (isDoctor || isHospital || isNurse || isTest)
                         ? _openBookingHistory
-                        : (isPharmacy ? () => Navigator.of(context).push(premiumRoute(const PharmacyOrdersScreen())) : null),
+                        : (isPharmacy
+                              ? () => Navigator.of(context).push(
+                                  premiumRoute(const PharmacyOrdersScreen()),
+                                )
+                              : null),
                   ),
                   if (isTest) ...[
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: () => Navigator.of(context).push(premiumRoute(const ReportsScreen(initialFilter: 1))),
+                        onPressed: () => Navigator.of(context).push(
+                          premiumRoute(const ReportsScreen(initialFilter: 1)),
+                        ),
                         icon: const Icon(Icons.description_outlined, size: 16),
                         label: const Text('View completed test reports'),
                       ),
                     ),
                   ],
-                  if (isDoctor || isHospital || isPharmacy || isNurse || isTest) ...[
+                  if (isDoctor ||
+                      isHospital ||
+                      isPharmacy ||
+                      isNurse ||
+                      isTest) ...[
                     const SizedBox(height: 12),
                     TextField(
                       controller: _searchController,
@@ -501,12 +1033,12 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                         hintText: isDoctor
                             ? 'Search doctors or specialization'
                             : isHospital
-                                ? 'Search hospitals, facilities, doctors'
-                                : isPharmacy
-                                    ? 'Search medicines or health needs'
-                                    : isNurse
-                                        ? 'Search nurses or care needs'
-                                        : 'Search blood tests and other tests',
+                            ? 'Search hospitals, facilities, doctors'
+                            : isPharmacy
+                            ? 'Search medicines or health needs'
+                            : isNurse
+                            ? 'Search nurses or care needs'
+                            : 'Search blood tests and other tests',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: query.isEmpty
                             ? null
@@ -551,15 +1083,17 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                           onBook: () => isDoctor
                               ? _openDoctorDetails(entry)
                               : isHospital
-                                  ? _openHospitalDetails(entry)
-                                  : isPharmacy
-                                      ? _openPharmacyDetails(entry)
-                                      : isNurse
-                                          ? _openNurseDetails(entry)
-                                          : isTest
-                                              ? _openTestDetails(entry)
-                                              : _openBooking(entry),
-                          onSecondary: isHospital ? () => _openBooking(entry) : null,
+                              ? _openHospitalDetails(entry)
+                              : isPharmacy
+                              ? _openPharmacyDetails(entry)
+                              : isNurse
+                              ? _openNurseDetails(entry)
+                              : isTest
+                              ? _openTestDetails(entry)
+                              : _openBooking(entry),
+                          onSecondary: isHospital
+                              ? () => _openBooking(entry)
+                              : null,
                         ),
                       ),
                     ),
@@ -808,11 +1342,19 @@ class _CatalogCard extends StatelessWidget {
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          const Icon(Icons.star_rounded, color: AppColors.warning, size: 13),
+                          const Icon(
+                            Icons.star_rounded,
+                            color: AppColors.warning,
+                            size: 13,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             entry.rating.toStringAsFixed(1),
-                            style: const TextStyle(color: AppColors.ink, fontSize: 9.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -826,54 +1368,123 @@ class _CatalogCard extends StatelessWidget {
                 child: Text(
                   entry.price,
                   textAlign: TextAlign.right,
-                  style: TextStyle(color: config.primary, fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.2),
+                  style: TextStyle(
+                    color: config.primary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ],
           ),
           if (isDoctor) ...[
             const SizedBox(height: 10),
-            _InfoRow(icon: Icons.school_outlined, text: entry.qualification ?? 'Verified qualification'),
+            _InfoRow(
+              icon: Icons.school_outlined,
+              text: entry.qualification ?? 'Verified qualification',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.work_history_outlined, text: entry.experience ?? 'Experienced specialist'),
+            _InfoRow(
+              icon: Icons.work_history_outlined,
+              text: entry.experience ?? 'Experienced specialist',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.schedule_rounded, text: entry.availableSlots.isEmpty ? 'Slots available' : 'Slots: ${entry.availableSlots.take(2).join(', ')}'),
+            _InfoRow(
+              icon: Icons.schedule_rounded,
+              text: entry.availableSlots.isEmpty
+                  ? 'Slots available'
+                  : 'Slots: ${entry.availableSlots.take(2).join(', ')}',
+            ),
           ],
           if (isHospital) ...[
             const SizedBox(height: 10),
-            _InfoRow(icon: Icons.location_on_outlined, text: entry.address ?? 'Address unavailable'),
+            _InfoRow(
+              icon: Icons.location_on_outlined,
+              text: entry.address ?? 'Address unavailable',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.call_outlined, text: entry.contactNumber ?? 'Contact unavailable'),
+            _InfoRow(
+              icon: Icons.call_outlined,
+              text: entry.contactNumber ?? 'Contact unavailable',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.local_hospital_outlined, text: entry.facilities.isEmpty ? 'Facilities info unavailable' : 'Facilities: ${entry.facilities.take(3).join(', ')}'),
+            _InfoRow(
+              icon: Icons.local_hospital_outlined,
+              text: entry.facilities.isEmpty
+                  ? 'Facilities info unavailable'
+                  : 'Facilities: ${entry.facilities.take(3).join(', ')}',
+            ),
             if (entry.associatedDoctors.isNotEmpty) ...[
               const SizedBox(height: 4),
-              _InfoRow(icon: Icons.medical_services_outlined, text: 'Doctors: ${entry.associatedDoctors.take(2).join(', ')}'),
+              _InfoRow(
+                icon: Icons.medical_services_outlined,
+                text: 'Doctors: ${entry.associatedDoctors.take(2).join(', ')}',
+              ),
             ],
           ],
           if (isPharmacy) ...[
             const SizedBox(height: 10),
-            _InfoRow(icon: Icons.info_outline_rounded, text: entry.medicineInfo ?? entry.subtitle),
+            _InfoRow(
+              icon: Icons.info_outline_rounded,
+              text: entry.medicineInfo ?? entry.subtitle,
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: entry.inStock ? Icons.check_circle_outline : Icons.cancel_outlined, text: entry.inStock ? 'Available / In stock' : 'Out of stock'),
+            _InfoRow(
+              icon: entry.inStock
+                  ? Icons.check_circle_outline
+                  : Icons.cancel_outlined,
+              text: entry.inStock ? 'Available / In stock' : 'Out of stock',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.receipt_long_outlined, text: entry.requiresPrescription ? 'Prescription required' : 'No prescription required'),
+            _InfoRow(
+              icon: Icons.receipt_long_outlined,
+              text: entry.requiresPrescription
+                  ? 'Prescription required'
+                  : 'No prescription required',
+            ),
           ],
           if (isNurse) ...[
             const SizedBox(height: 10),
-            _InfoRow(icon: Icons.work_history_outlined, text: entry.experience ?? entry.subtitle),
+            _InfoRow(
+              icon: Icons.work_history_outlined,
+              text: entry.experience ?? entry.subtitle,
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.home_repair_service_outlined, text: entry.serviceOptions.isEmpty ? 'Home nursing services' : 'Services: ${entry.serviceOptions.take(2).join(', ')}'),
+            _InfoRow(
+              icon: Icons.home_repair_service_outlined,
+              text: entry.serviceOptions.isEmpty
+                  ? 'Home nursing services'
+                  : 'Services: ${entry.serviceOptions.take(2).join(', ')}',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.call_outlined, text: entry.contactNumber ?? 'Contact after assignment'),
+            _InfoRow(
+              icon: Icons.call_outlined,
+              text: entry.contactNumber ?? 'Contact after assignment',
+            ),
           ],
           if (isTest) ...[
             const SizedBox(height: 10),
-            _InfoRow(icon: Icons.science_outlined, text: entry.medicineInfo ?? entry.subtitle),
+            _InfoRow(
+              icon: Icons.science_outlined,
+              text: entry.medicineInfo ?? entry.subtitle,
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: Icons.biotech_outlined, text: entry.availableLabs.isEmpty ? 'Lab selection available at booking' : 'Labs: ${entry.availableLabs.take(2).join(', ')}'),
+            _InfoRow(
+              icon: Icons.biotech_outlined,
+              text: entry.availableLabs.isEmpty
+                  ? 'Lab selection available at booking'
+                  : 'Labs: ${entry.availableLabs.take(2).join(', ')}',
+            ),
             const SizedBox(height: 4),
-            _InfoRow(icon: entry.homeCollectionAvailable ? Icons.home_outlined : Icons.apartment_outlined, text: entry.homeCollectionAvailable ? 'Home sample collection available' : 'Home collection not available'),
+            _InfoRow(
+              icon: entry.homeCollectionAvailable
+                  ? Icons.home_outlined
+                  : Icons.apartment_outlined,
+              text: entry.homeCollectionAvailable
+                  ? 'Home sample collection available'
+                  : 'Home collection not available',
+            ),
           ],
           const SizedBox(height: 11),
           Row(
@@ -881,11 +1492,26 @@ class _CatalogCard extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: AppChip(label: entry.badge, color: config.primary, icon: Icons.bolt_rounded, dense: true),
+                  child: AppChip(
+                    label: entry.badge,
+                    color: config.primary,
+                    icon: Icons.bolt_rounded,
+                    dense: true,
+                  ),
                 ),
               ),
               if (isHospital && onSecondary != null) ...[
-                TextButton(onPressed: onSecondary, child: Text(config.actionLabel, style: TextStyle(color: config.primary, fontSize: 10, fontWeight: FontWeight.w700))),
+                TextButton(
+                  onPressed: onSecondary,
+                  child: Text(
+                    config.actionLabel,
+                    style: TextStyle(
+                      color: config.primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 4),
               ],
               Material(
@@ -895,7 +1521,10 @@ class _CatalogCard extends StatelessWidget {
                   onTap: onBook,
                   borderRadius: BorderRadius.circular(11),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -903,18 +1532,26 @@ class _CatalogCard extends StatelessWidget {
                           isDoctor
                               ? 'View & Book'
                               : isHospital
-                                  ? 'View / Request'
-                                  : isPharmacy
-                                      ? 'View / Order'
-                                      : isNurse
-                                          ? 'View / Request'
-                                          : isTest
-                                              ? 'View / Book'
-                                              : config.actionLabel,
-                          style: TextStyle(color: config.primary, fontSize: 9.5, fontWeight: FontWeight.w800),
+                              ? 'View / Request'
+                              : isPharmacy
+                              ? 'View / Order'
+                              : isNurse
+                              ? 'View / Request'
+                              : isTest
+                              ? 'View / Book'
+                              : config.actionLabel,
+                          style: TextStyle(
+                            color: config.primary,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(width: 3),
-                        Icon(Icons.arrow_forward_rounded, color: config.primary, size: 12),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          color: config.primary,
+                          size: 12,
+                        ),
                       ],
                     ),
                   ),
@@ -1048,7 +1685,11 @@ class _InfoRow extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.mutedNavy, fontSize: 10, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              color: AppColors.mutedNavy,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -1071,10 +1712,24 @@ class _DetailLine extends StatelessWidget {
         children: [
           SizedBox(
             width: 110,
-            child: Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w600)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -1090,15 +1745,23 @@ class _BookingHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appointments = AppScope.of(context)
-        .appointments
+    final appointments = AppScope.of(context).appointments
         .where((a) => a.service == serviceType)
         .toList();
     final isNurse = serviceType == ServiceType.nurses;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: appointments.isEmpty
-          ? const Center(child: Text('No bookings yet.', style: TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w500)))
+          ? const Center(
+              child: Text(
+                'No bookings yet.',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               itemCount: appointments.length,
@@ -1106,27 +1769,74 @@ class _BookingHistoryScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 final a = appointments[index];
                 final nurse = isNurse
-                    ? nurseCatalog.entries.where((e) => e.title == a.title).cast<CatalogEntry?>().firstWhere((e) => e != null, orElse: () => null)
+                    ? nurseCatalog.entries
+                          .where((e) => e.title == a.title)
+                          .cast<CatalogEntry?>()
+                          .firstWhere((e) => e != null, orElse: () => null)
                     : null;
                 return Container(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.card),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: AppShadows.card,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(a.title, style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800))),
-                          Text(a.status.label, style: TextStyle(color: a.status == AppointmentStatus.upcoming ? AppColors.emerald : AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                          Expanded(
+                            child: Text(
+                              a.title,
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            a.status.label,
+                            style: TextStyle(
+                              color: a.status == AppointmentStatus.upcoming
+                                  ? AppColors.emerald
+                                  : AppColors.muted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(a.subtitle, style: const TextStyle(color: AppColors.mutedNavy, fontSize: 11, fontWeight: FontWeight.w500)),
+                      Text(
+                        a.subtitle,
+                        style: const TextStyle(
+                          color: AppColors.mutedNavy,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      Text('${a.time} • ${a.price}', style: const TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                      Text(
+                        '${a.time} • ${a.price}',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       if (isNurse) ...[
                         const SizedBox(height: 6),
-                        Text(a.location, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
+                        Text(
+                          a.location,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 10.5,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Align(
                           alignment: Alignment.centerRight,
@@ -1134,7 +1844,13 @@ class _BookingHistoryScreen extends StatelessWidget {
                             onPressed: nurse?.contactNumber == null
                                 ? null
                                 : () async {
-                                    final uri = Uri(scheme: 'tel', path: nurse!.contactNumber!.replaceAll(' ', ''));
+                                    final uri = Uri(
+                                      scheme: 'tel',
+                                      path: nurse!.contactNumber!.replaceAll(
+                                        ' ',
+                                        '',
+                                      ),
+                                    );
                                     await launchUrl(uri);
                                   },
                             icon: const Icon(Icons.call_rounded, size: 15),
