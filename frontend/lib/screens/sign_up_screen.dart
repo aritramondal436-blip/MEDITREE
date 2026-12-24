@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -32,6 +33,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final FocusNode _passwordFocus = FocusNode();
   final FocusNode _confirmFocus = FocusNode();
 
+  bool _isSubmitting = false;
   String? _nameError;
   String? _emailError;
   String? _phoneError;
@@ -74,7 +76,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _showMessage('Google sign-up is coming soon');
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final String name = _nameController.text.trim();
     final String email = _emailController.text.trim();
     final String phone = _phoneController.text.trim();
@@ -119,8 +121,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _showMessage('Please check the highlighted fields');
       return;
     }
+    if (_isSubmitting) return;
 
-    _goToLogin();
+    setState(() => _isSubmitting = true);
+    try {
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
+      await credential.user?.updateDisplayName(name);
+      if (!mounted) return;
+      _showMessage('Account created. Please sign in.');
+      _goToLogin();
+    } on FirebaseAuthException catch (e) {
+      _showMessage(e.message ?? 'Unable to create account.');
+    } catch (_) {
+      _showMessage('Unable to create account.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -258,9 +275,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ),
                             const SizedBox(height: 20),
                             AuthPrimaryButton(
-                              label: 'Sign Up →',
+                              label:
+                                  _isSubmitting ? 'Creating account...' : 'Sign Up →',
                               icon: Icons.person_add_alt_1_rounded,
-                              onPressed: _submit,
+                              onPressed: _isSubmitting ? null : () => _submit(),
                             ),
                             const SizedBox(height: 20),
                             const AuthDivider(),

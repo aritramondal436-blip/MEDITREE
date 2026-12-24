@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -33,6 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final FocusNode _passwordFocus = FocusNode();
 
   bool _rememberMe = false;
+  bool _isSubmitting = false;
   String? _identifierError;
   String? _passwordError;
 
@@ -72,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final String identifier = _identifierController.text.trim();
     final String password = _passwordController.text;
 
@@ -90,10 +92,28 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (_identifierError != null || _passwordError != null) return;
-    if (!mounted) return;
+    if (!_emailPattern.hasMatch(identifier)) {
+      _showMessage('Please sign in with your email address.');
+      return;
+    }
+    if (!mounted || _isSubmitting) return;
 
-    _showMessage('Demo login successful — opening your care dashboard');
-    Navigator.of(context).pushReplacement(premiumRoute(const MainShell()));
+    setState(() => _isSubmitting = true);
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: identifier,
+        password: password,
+      );
+      if (!mounted) return;
+      _showMessage('Signed in successfully.');
+      Navigator.of(context).pushReplacement(premiumRoute(const MainShell()));
+    } on FirebaseAuthException catch (e) {
+      _showMessage(e.message ?? 'Unable to sign in. Please try again.');
+    } catch (_) {
+      _showMessage('Unable to sign in. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   void _handleGoogleSignInDemo() {
@@ -228,9 +248,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 20),
                             AuthPrimaryButton(
-                              label: 'Login →',
+                              label: _isSubmitting ? 'Signing in...' : 'Login →',
                               icon: Icons.login_rounded,
-                              onPressed: _submit,
+                              onPressed: _isSubmitting ? null : () => _submit(),
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -244,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const SizedBox(width: 6),
                                 const Flexible(
                                   child: Text(
-                                    'Demo mode — authentication is simulated',
+                                    'Use the email address you registered with.',
                                     style: TextStyle(
                                       color: AppColors.mutedNavy,
                                       fontSize: 11.5,

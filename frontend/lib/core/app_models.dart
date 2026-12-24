@@ -406,6 +406,25 @@ extension MedicineOrderStatusInfo on MedicineOrderStatus {
         return 'Cancelled';
     }
   }
+
+  static MedicineOrderStatus fromApi(String? value) {
+    switch (value) {
+      case 'confirmed':
+        return MedicineOrderStatus.confirmed;
+      case 'packed':
+        return MedicineOrderStatus.packed;
+      case 'outForDelivery':
+      case 'out_for_delivery':
+        return MedicineOrderStatus.outForDelivery;
+      case 'delivered':
+        return MedicineOrderStatus.delivered;
+      case 'cancelled':
+        return MedicineOrderStatus.cancelled;
+      case 'placed':
+      default:
+        return MedicineOrderStatus.placed;
+    }
+  }
 }
 
 class MedicineOrder {
@@ -451,6 +470,45 @@ class MedicineOrder {
       prescriptionName: prescriptionName,
       requiresPrescription: requiresPrescription,
       notes: notes,
+    );
+  }
+
+  Map<String, dynamic> toApiJson() {
+    return {
+      'medicineName': medicineName,
+      'price': price,
+      'quantity': quantity,
+      'customerName': customerName,
+      'phone': phone,
+      'address': address,
+      'prescriptionName': prescriptionName,
+      'requiresPrescription': requiresPrescription,
+      'notes': notes,
+    };
+  }
+
+  factory MedicineOrder.fromJson(Map<String, dynamic> json) {
+    final rawDate = json['createdAt'] ?? json['date'];
+    DateTime parsedDate;
+    if (rawDate is String) {
+      parsedDate = DateTime.tryParse(rawDate)?.toLocal() ?? DateTime.now();
+    } else {
+      parsedDate = DateTime.now();
+    }
+    final rawQty = json['quantity'];
+    return MedicineOrder(
+      id: (json['id'] ?? '').toString(),
+      medicineName: (json['medicineName'] ?? '').toString(),
+      price: (json['price'] ?? '').toString(),
+      quantity: rawQty is int ? rawQty : int.tryParse('$rawQty') ?? 1,
+      customerName: (json['customerName'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      date: parsedDate,
+      status: MedicineOrderStatusInfo.fromApi(json['status'] as String?),
+      prescriptionName: json['prescriptionName'] as String?,
+      requiresPrescription: json['requiresPrescription'] == true,
+      notes: (json['notes'] ?? '').toString(),
     );
   }
 }

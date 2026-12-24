@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../services/api_service.dart';
 import 'app_data.dart';
 import 'app_models.dart';
 
@@ -114,18 +115,31 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void placeMedicineOrder(MedicineOrder order) {
-    _medicineOrders.insert(0, order);
+  Future<MedicineOrder> placeMedicineOrder(MedicineOrder order) async {
+    final created = MedicineOrder.fromJson(
+      await ApiService.placeMedicineOrder(order.toApiJson()),
+    );
+    _medicineOrders.insert(0, created);
     _notifications.insert(
       0,
       AppNotification(
         id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
         title: 'Medicine order placed',
-        message: '${order.medicineName} (x${order.quantity}) has been placed. You can track status in Pharmacy orders.',
+        message:
+            '${created.medicineName} (x${created.quantity}) has been placed. You can track status in Pharmacy orders.',
         time: 'Just now',
         type: AppNotificationType.system,
       ),
     );
+    notifyListeners();
+    return created;
+  }
+
+  Future<void> loadMedicineOrders() async {
+    final items = await ApiService.getMedicineOrders();
+    _medicineOrders
+      ..clear()
+      ..addAll(items.map(MedicineOrder.fromJson));
     notifyListeners();
   }
 

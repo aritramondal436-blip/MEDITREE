@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "237402989993",
+    "project_id": "meditree-7de84",
+    "storage_bucket": "meditree-7de84.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:237402989993:android:8f29f82a390700a59a90b8",
+        "android_client_info": {
+          "package_name": "com.healthcare.emergency_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfUp6aQ3P4oRO31qVsy2FNFP_NLhshgoo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
