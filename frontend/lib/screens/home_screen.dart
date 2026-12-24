@@ -5,7 +5,6 @@ import '../core/app_models.dart';
 import '../core/app_state.dart';
 import '../core/app_theme.dart';
 import '../widgets/benefits_strip.dart';
-import '../widgets/featured_service_banner.dart';
 import '../widgets/hero_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/home_service_tile.dart';
@@ -88,11 +87,6 @@ class HomeScreen extends StatelessWidget {
                       for (final type in _gridServices) _itemFor(type),
                     ],
                     onTap: (type) => _openService(context, type),
-                  ),
-                  const SizedBox(height: 24),
-                  FeaturedServiceCards(
-                    onNurse: () => _openService(context, ServiceType.nurses),
-                    onBookTest: () => _openService(context, ServiceType.tests),
                   ),
                   const SizedBox(height: 24),
                   NearbyCareMapSection(

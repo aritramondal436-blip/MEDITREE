@@ -189,7 +189,10 @@ void main() {
 
     await pumpApp(tester);
 
-    final cta = find.byKey(const Key('book-test-cta'));
+    await tester.tap(find.text('View All'));
+    await tester.pumpAndSettle();
+
+    final cta = find.text('Blood Tests');
     await tester.ensureVisible(cta);
     await tester.pumpAndSettle();
 
