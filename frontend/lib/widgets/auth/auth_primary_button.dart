@@ -12,7 +12,7 @@ class AuthPrimaryButton extends StatefulWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final double height;
   final IconData? icon;
 
@@ -25,10 +25,11 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
     return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
+      onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+      onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+      onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
       onTap: widget.onPressed,
       child: AnimatedScale(
         scale: _pressed ? 0.98 : 1,
@@ -38,15 +39,18 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
           duration: const Duration(milliseconds: 180),
           height: widget.height,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [AppColors.deepEmerald, AppColors.freshGreenBright],
+              colors: enabled
+                  ? const [AppColors.deepEmerald, AppColors.freshGreenBright]
+                  : const [Color(0xFF9CA3AF), Color(0xFFB0B7C3)],
             ),
             borderRadius: BorderRadius.circular(30),
             boxShadow: [
               BoxShadow(
-                color: AppColors.deepEmerald.withValues(alpha: 0.28),
+                color: (enabled ? AppColors.deepEmerald : Colors.grey)
+                    .withValues(alpha: 0.28),
                 blurRadius: 18,
                 offset: Offset(0, _pressed ? 5 : 9),
               ),

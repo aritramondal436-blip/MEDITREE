@@ -22,6 +22,7 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
   final _rxController = TextEditingController();
   int _qty = 1;
   bool _prefilled = false;
+  bool _isPlacing = false;
   String? _prescriptionName;
 
   @override
@@ -68,7 +69,7 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
     setState(() => _prescriptionName = value);
   }
 
-  void _placeOrder() {
+  Future<void> _placeOrder() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.entry.requiresPrescription && (_prescriptionName == null || _prescriptionName!.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prescription is required for this medicine.')));
@@ -79,7 +80,7 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
       return;
     }
     final order = MedicineOrder(
-      id: 'MED-${DateTime.now().millisecondsSinceEpoch}',
+      id: '',
       medicineName: widget.entry.title,
       price: widget.entry.price,
       quantity: _qty,
@@ -92,24 +93,34 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
       requiresPrescription: widget.entry.requiresPrescription,
       notes: _notes.text.trim(),
     );
-    AppScope.of(context).placeMedicineOrder(order);
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Order placed'),
-        content: Text('${order.medicineName} (x$_qty) has been placed.\nOrder ID: ${order.id}'),
-        actions: [
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const PharmacyOrdersScreen()));
-            },
-            child: const Text('Track order'),
-          ),
-        ],
-      ),
-    );
+    setState(() => _isPlacing = true);
+    try {
+      final created = await AppScope.of(context).placeMedicineOrder(order);
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Order placed'),
+          content: Text('${created.medicineName} (x${created.quantity}) has been placed.\nOrder ID: ${created.id}'),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const PharmacyOrdersScreen()));
+              },
+              child: const Text('Track order'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString().replaceFirst('Exception: ', '');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _isPlacing = false);
+    }
   }
 
   @override
@@ -174,9 +185,9 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
             ),
             const SizedBox(height: 18),
             FilledButton(
-              onPressed: e.inStock ? _placeOrder : null,
+              onPressed: e.inStock && !_isPlacing ? () => _placeOrder() : null,
               style: FilledButton.styleFrom(backgroundColor: AppColors.emerald, padding: const EdgeInsets.symmetric(vertical: 14)),
-              child: Text(e.inStock ? 'Place order' : 'Out of stock'),
+              child: Text(_isPlacing ? 'Placing order...' : (e.inStock ? 'Place order' : 'Out of stock')),
             ),
           ],
         ),
@@ -185,61 +196,108 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
   }
 }
 
-class PharmacyOrdersScreen extends StatelessWidget {
+class PharmacyOrdersScreen extends StatefulWidget {
   const PharmacyOrdersScreen({super.key});
+
+  @override
+  State<PharmacyOrdersScreen> createState() => _PharmacyOrdersScreenState();
+}
+
+class _PharmacyOrdersScreenState extends State<PharmacyOrdersScreen> {
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).loadMedicineOrders();
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final orders = AppScope.of(context).medicineOrders;
     return Scaffold(
       appBar: AppBar(title: const Text('Medicine orders')),
-      body: orders.isEmpty
-          ? const Center(child: Text('No medicine orders yet.', style: TextStyle(color: AppColors.muted)))
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              itemCount: orders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final o = orders[index];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.card),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text(o.medicineName, style: const TextStyle(color: AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w800))),
-                      _StatusChip(status: o.status),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text('Qty: ${o.quantity} • ${o.price} • ${o.id}', style: const TextStyle(color: AppColors.mutedNavy, fontSize: 11)),
-                    const SizedBox(height: 4),
-                    Text(o.address, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
-                    if (o.prescriptionName != null) ...[
-                      const SizedBox(height: 4),
-                      Text('Prescription: ${o.prescriptionName}', style: const TextStyle(color: AppColors.emerald, fontSize: 10.5, fontWeight: FontWeight.w600)),
-                    ],
-                    const SizedBox(height: 10),
-                    _OrderTracker(status: o.status),
-                    if (o.status != MedicineOrderStatus.delivered && o.status != MedicineOrderStatus.cancelled)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {
-                            final next = switch (o.status) {
-                              MedicineOrderStatus.placed => MedicineOrderStatus.confirmed,
-                              MedicineOrderStatus.confirmed => MedicineOrderStatus.packed,
-                              MedicineOrderStatus.packed => MedicineOrderStatus.outForDelivery,
-                              MedicineOrderStatus.outForDelivery => MedicineOrderStatus.delivered,
-                              _ => o.status,
-                            };
-                            AppScope.of(context).updateMedicineOrderStatus(o.id, next);
-                          },
-                          child: const Text('Advance status (demo)'),
-                        ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                        const SizedBox(height: 12),
+                        FilledButton(onPressed: _load, child: const Text('Retry')),
+                      ],
+                    ),
+                  ),
+                )
+              : orders.isEmpty
+                  ? const Center(child: Text('No medicine orders yet.', style: TextStyle(color: AppColors.muted)))
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                        itemCount: orders.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final o = orders[index];
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.card),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                Expanded(child: Text(o.medicineName, style: const TextStyle(color: AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w800))),
+                                _StatusChip(status: o.status),
+                              ]),
+                              const SizedBox(height: 4),
+                              Text('Qty: ${o.quantity} • ${o.price} • ${o.id}', style: const TextStyle(color: AppColors.mutedNavy, fontSize: 11)),
+                              const SizedBox(height: 4),
+                              Text(o.address, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
+                              if (o.prescriptionName != null) ...[
+                                const SizedBox(height: 4),
+                                Text('Prescription: ${o.prescriptionName}', style: const TextStyle(color: AppColors.emerald, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                              ],
+                              const SizedBox(height: 10),
+                              _OrderTracker(status: o.status),
+                              if (o.status != MedicineOrderStatus.delivered && o.status != MedicineOrderStatus.cancelled)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () {
+                                      final next = switch (o.status) {
+                                        MedicineOrderStatus.placed => MedicineOrderStatus.confirmed,
+                                        MedicineOrderStatus.confirmed => MedicineOrderStatus.packed,
+                                        MedicineOrderStatus.packed => MedicineOrderStatus.outForDelivery,
+                                        MedicineOrderStatus.outForDelivery => MedicineOrderStatus.delivered,
+                                        _ => o.status,
+                                      };
+                                      AppScope.of(context).updateMedicineOrderStatus(o.id, next);
+                                    },
+                                    child: const Text('Advance status (demo)'),
+                                  ),
+                                ),
+                            ]),
+                          );
+                        },
                       ),
-                  ]),
-                );
-              },
-            ),
+                    ),
     );
   }
 }
