@@ -104,4 +104,107 @@ void main() {
     expect(find.textContaining('Could not get your current location'), findsOneWidget);
     expect(find.byKey(const Key('enable-location-button')), findsOneWidget);
   });
+
+  testWidgets('uses fallback location and queries Overpass when geolocation fails', (tester) async {
+    final queries = <String>[];
+    final client = MockClient((request) async {
+      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
+      return Response(
+        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"Fallback Hospital","amenity":"hospital"}}]}',
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        NearbyCareMapSection(
+          facilityService: OsmFacilityService(client: client),
+          positionProvider: () async => throw Exception('TimeoutException'),
+          allowFallback: true,
+          showViewAllButton: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(queries, hasLength(1));
+    expect(queries.single, contains('around:5000,22.572600,88.363900'));
+    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
+    expect(find.text('Fallback Hospital'), findsWidgets);
+    expect(find.byKey(const Key('fallback-location-button')), findsOneWidget);
+    expect(find.text('Search this area'), findsOneWidget);
+  });
+
+  testWidgets('Allow location access re-requests position and fetches places', (tester) async {
+    var attempts = 0;
+    final queries = <String>[];
+    final client = MockClient((request) async {
+      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
+      return Response(
+        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"City Hospital","amenity":"hospital"}}]}',
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        NearbyCareMapSection(
+          facilityService: OsmFacilityService(client: client),
+          positionProvider: () async {
+            attempts++;
+            if (attempts == 1) throw Exception('denied');
+            return _position(22.5726, 88.3639);
+          },
+          showViewAllButton: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(attempts, 1);
+    expect(queries, isEmpty);
+    expect(find.byKey(const Key('enable-location-button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('enable-location-button')));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(queries, hasLength(1));
+    expect(queries.single, contains('around:5000,22.572600,88.363900'));
+    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
+    expect(find.byKey(const Key('fallback-location-button')), findsNothing);
+  });
+
+  testWidgets('category chip updates Overpass query and list', (tester) async {
+    final queries = <String>[];
+    final client = MockClient((request) async {
+      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
+      return Response(
+        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"City Pharmacy","amenity":"pharmacy"}}]}',
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        NearbyCareMapSection(
+          facilityService: OsmFacilityService(client: client),
+          positionProvider: () async => _position(22.5726, 88.3639),
+          showViewAllButton: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(queries.single, contains('amenity"="hospital'));
+
+    await tester.tap(find.text('Pharmacies'));
+    await tester.pumpAndSettle();
+
+    expect(queries, hasLength(2));
+    expect(queries.last, contains('amenity"="pharmacy'));
+    expect(queries.last, contains('amenity"="hospital'));
+    expect(find.text('City Pharmacy'), findsWidgets);
+    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
+  });
 }

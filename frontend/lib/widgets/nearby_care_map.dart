@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -17,6 +18,7 @@ class NearbyCareMapSection extends StatefulWidget {
     this.positionProvider,
     this.initiallyExpanded = false,
     this.showViewAllButton = true,
+    this.allowFallback = kIsWeb,
     this.title = 'Nearby hospitals',
     this.subtitle = 'Real-time hospitals around your location',
   });
@@ -26,6 +28,7 @@ class NearbyCareMapSection extends StatefulWidget {
   final Future<Position> Function()? positionProvider;
   final bool initiallyExpanded;
   final bool showViewAllButton;
+  final bool allowFallback;
   final String title;
   final String subtitle;
 
@@ -80,11 +83,14 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   static const _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const _attributionUrl = 'https://www.openstreetmap.org/copyright';
   static const _defaultRadiusMeters = 5000.0;
+  static const _fallbackCenter = LatLng(22.5726, 88.3639);
 
   final MapController _mapController = MapController();
   late final OsmFacilityService _service;
 
   LatLng? _userLocation;
+  LatLng? _searchCenter;
+  bool _usingFallback = false;
   bool _mapReady = false;
   bool _loadingLocation = true;
   bool _loadingPlaces = false;
@@ -105,13 +111,16 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   }
 
   Future<void> _initLocationAndPlaces() async {
-    await _locateUser(requestPermission: true);
+    await _locateUser();
+    if (!mounted) return;
     if (_userLocation != null) {
       await _fetchNearby();
+    } else if (widget.allowFallback && _locationState == _LocationState.unavailable) {
+      await _useFallbackLocation(center: _fallbackCenter, clearMessage: false);
     }
   }
 
-  Future<void> _locateUser({bool requestPermission = false}) async {
+  Future<void> _locateUser() async {
     if (!mounted) return;
     setState(() {
       _loadingLocation = true;
@@ -149,7 +158,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
       }
 
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied && requestPermission) {
+      if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied) {
@@ -157,7 +166,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
         setState(() {
           _loadingLocation = false;
           _locationState = _LocationState.denied;
-          _locationMessage = 'Location permission is needed to show hospitals near you.';
+          _locationMessage = 'Location permission is needed to show hospitals near you. Click "Allow location access" to grant it.';
         });
         return;
       }
@@ -166,28 +175,35 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
         setState(() {
           _loadingLocation = false;
           _locationState = _LocationState.deniedForever;
-          _locationMessage = 'Location permission is permanently denied. Enable it in settings.';
+          _locationMessage = kIsWeb
+              ? 'Location is blocked. Allow Location in the browser address bar and reload the page, or use a fallback area.'
+              : 'Location permission is permanently denied. Enable it in app settings.';
         });
         return;
       }
 
-      final lastKnown = await Geolocator.getLastKnownPosition();
-      if (lastKnown != null && mounted) {
-        _setUserLocation(
-          LatLng(lastKnown.latitude, lastKnown.longitude),
-          moveMap: true,
-          markLoadingDone: false,
-        );
+      try {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null && mounted) {
+          _setUserLocation(
+            LatLng(lastKnown.latitude, lastKnown.longitude),
+            moveMap: true,
+            markLoadingDone: false,
+          );
+        }
+      } catch (e) {
+        debugPrint('NearbyCareMapSection: getLastKnownPosition failed: $e');
       }
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+          accuracy: LocationAccuracy.medium,
           timeLimit: Duration(seconds: 12),
         ),
       );
       _setUserLocation(LatLng(position.latitude, position.longitude));
-    } catch (_) {
+    } catch (e) {
+      debugPrint('NearbyCareMapSection: getCurrentPosition failed: $e');
       if (!mounted) return;
       if (_userLocation != null) {
         setState(() {
@@ -198,7 +214,9 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
         setState(() {
           _loadingLocation = false;
           _locationState = _LocationState.unavailable;
-          _locationMessage = 'Could not get your current location. Please try again.';
+          _locationMessage = kIsWeb
+              ? 'Browser location failed or timed out. Click "Allow location access" to retry, or use a fallback area.'
+              : 'Could not get your current location. Please try again.';
         });
       }
     }
@@ -212,6 +230,8 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
     if (!mounted) return;
     setState(() {
       _userLocation = location;
+      _searchCenter = location;
+      _usingFallback = false;
       _locationState = _LocationState.ready;
       _locationMessage = null;
       if (markLoadingDone) _loadingLocation = false;
@@ -225,7 +245,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   }
 
   Future<void> _fetchNearby({bool forceRefresh = false}) async {
-    final center = _userLocation;
+    final center = _userLocation ?? _searchCenter;
     if (center == null || !mounted) return;
     setState(() {
       _loadingPlaces = true;
@@ -248,13 +268,14 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
         _loadingPlaces = false;
         _selected = sorted.isEmpty ? null : sorted.first;
         if (sorted.isEmpty) {
-          _placesMessage = 'No ${_activeKindsLabel().toLowerCase()} found within 5 km of your location.';
+          _placesMessage = 'No ${_activeKindsLabel().toLowerCase()} found within 5 km of ${_usingFallback ? 'this area' : 'your location'}.';
         }
       });
       if (sorted.isNotEmpty && _mapReady) {
         _moveMapTo(sorted.first.position);
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('NearbyCareMapSection: Overpass fetchNearby failed: $e');
       if (!mounted) return;
       setState(() {
         _loadingPlaces = false;
@@ -285,7 +306,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   OsmFacility? get _nearest => _visibleFacilities.isEmpty ? null : _visibleFacilities.first;
 
   LatLng get _mapCenter =>
-      _userLocation ?? _selected?.position ?? const LatLng(20.5937, 78.9629);
+      _userLocation ?? _searchCenter ?? _selected?.position ?? const LatLng(20.5937, 78.9629);
 
   List<Marker> get _markers {
     final nearest = _nearest;
@@ -392,20 +413,57 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
   }
 
   Future<void> _recenter() async {
-    await _locateUser(requestPermission: true);
-    if (_userLocation != null) {
-      _moveMapTo(_userLocation!);
-      await _fetchNearby();
+    await _locateUser();
+    if (!mounted) return;
+    final target = _userLocation ?? _searchCenter;
+    if (target != null) {
+      _moveMapTo(target);
+      await _fetchNearby(forceRefresh: true);
+    } else if (widget.allowFallback) {
+      await _useFallbackLocation(center: _fallbackCenter);
     }
   }
 
   Future<void> _enableLocation() async {
-    if (_locationState == _LocationState.serviceDisabled) {
-      await Geolocator.openLocationSettings();
-    } else if (_locationState == _LocationState.deniedForever) {
-      await Geolocator.openAppSettings();
+    switch (_locationState) {
+      case _LocationState.serviceDisabled:
+        await Geolocator.openLocationSettings();
+        await _recenter();
+        return;
+      case _LocationState.deniedForever:
+        if (kIsWeb) return;
+        await Geolocator.openAppSettings();
+        await _recenter();
+        return;
+      case _LocationState.denied:
+      case _LocationState.unavailable:
+      case _LocationState.loading:
+      case _LocationState.ready:
+        await _recenter();
+        return;
     }
-    await _recenter();
+  }
+
+  Future<void> _useFallbackLocation({LatLng? center, bool clearMessage = true}) async {
+    if (!mounted) return;
+    LatLng? mapCenter;
+    if (_mapReady) {
+      try {
+        mapCenter = _mapController.camera.center;
+      } catch (e) {
+        debugPrint('NearbyCareMapSection: read map center failed: $e');
+      }
+    }
+    final target = center ?? mapCenter ?? _fallbackCenter;
+    setState(() {
+      _usingFallback = true;
+      _searchCenter = target;
+      _locationState = _LocationState.unavailable;
+      if (clearMessage) _locationMessage = null;
+      _loadingLocation = false;
+    });
+    _moveMapTo(target);
+    await _fetchNearby(forceRefresh: true);
   }
 
   void _toggleKind(OsmFacilityKind kind) {
@@ -416,7 +474,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
         _activeKinds.add(kind);
       }
     });
-    if (_userLocation != null) {
+    if (_userLocation != null || _searchCenter != null) {
       _fetchNearby(forceRefresh: true);
     }
   }
@@ -653,14 +711,38 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
           if (_userLocation == null && !_loadingLocation)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('enable-location-button'),
-                  onPressed: _enableLocation,
-                  icon: const Icon(Icons.my_location_rounded, size: 16),
-                  label: Text(_locationActionLabel() ?? 'Enable location'),
-                ),
+              child: Row(
+                children: [
+                  if (_locationActionLabel() != null) ...[
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('enable-location-button'),
+                        onPressed: _enableLocation,
+                        icon: const Icon(Icons.my_location_rounded, size: 16),
+                        label: Text(_locationActionLabel()!),
+                      ),
+                    ),
+                    if (widget.allowFallback) const SizedBox(width: 8),
+                  ],
+                  if (widget.allowFallback)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('fallback-location-button'),
+                        onPressed: _loadingPlaces ? null : () => _useFallbackLocation(),
+                        icon: const Icon(Icons.search_rounded, size: 16),
+                        label: Text(
+                          _usingFallback ? 'Search this area' : 'Use fallback location',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.royal,
+                          side: const BorderSide(color: AppColors.border),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           Padding(
@@ -716,7 +798,7 @@ class _NearbyCareMapSectionState extends State<NearbyCareMapSection> {
       case _LocationState.unavailable:
         return 'Allow location access';
       case _LocationState.deniedForever:
-        return 'Open location settings';
+        return kIsWeb ? null : 'Open location settings';
     }
   }
 }
