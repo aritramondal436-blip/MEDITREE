@@ -23,6 +23,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _weightController;
   late final TextEditingController _allergiesController;
   bool _prefilled = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -66,24 +67,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _save() async {
+    if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
     final state = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    state.updateProfile(
-      state.user.copyWith(
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
-        address: _addressController.text.trim(),
-        bloodGroup: _bloodController.text.trim().toUpperCase(),
-        height: _heightController.text.trim(),
-        weight: _weightController.text.trim(),
-        allergies: _allergiesController.text.trim().isEmpty
-            ? 'None reported'
-            : _allergiesController.text.trim(),
-      ),
-    );
+    setState(() => _isSaving = true);
+    try {
+      await state.updateProfile(
+        state.user.copyWith(
+          name: _nameController.text.trim(),
+          email: _emailController.text.trim(),
+          phone: _phoneController.text.trim(),
+          address: _addressController.text.trim(),
+          bloodGroup: _bloodController.text.trim().toUpperCase(),
+          height: _heightController.text.trim(),
+          weight: _weightController.text.trim(),
+          allergies: _allergiesController.text.trim().isEmpty
+              ? 'None reported'
+              : _allergiesController.text.trim(),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
     messenger.showSnackBar(
       const SnackBar(content: Text('Profile updated successfully.')),
@@ -282,9 +299,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: GradientButton(
-              label: 'Save changes',
+              label: _isSaving ? 'Saving...' : 'Save changes',
               icon: Icons.check_rounded,
-              onPressed: _save,
+              onPressed: _isSaving ? null : () => _save(),
             ),
           ),
         ),

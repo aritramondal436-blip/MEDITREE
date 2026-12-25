@@ -57,6 +57,7 @@ class _BookingScreenState extends State<BookingScreen> {
   int _selectedRequirement = 0;
   int _selectedLab = 0;
   bool _prefilled = false;
+  bool _isSubmitting = false;
 
   List<String> get _timeSlots =>
       (widget.availableSlots != null && widget.availableSlots!.isNotEmpty)
@@ -111,8 +112,8 @@ class _BookingScreenState extends State<BookingScreen> {
     super.dispose();
   }
 
-  void _confirmBooking() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _confirmBooking() async {
+    if (_isSubmitting || !(_formKey.currentState?.validate() ?? false)) return;
 
     final state = AppScope.of(context);
     final now = DateTime.now();
@@ -147,7 +148,24 @@ class _BookingScreenState extends State<BookingScreen> {
       location: locationParts.where((e) => e.trim().isNotEmpty).join(' - '),
       price: widget.price,
     );
-    state.addAppointment(appointment);
+    setState(() => _isSubmitting = true);
+    final Appointment created;
+    try {
+      created = await state.addAppointment(appointment);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+    if (!mounted) return;
 
     showDialog<void>(
       context: context,
@@ -216,7 +234,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Booking ID  ${appointment.id}',
+                  'Booking ID  ${created.id}',
                   style: const TextStyle(
                     color: AppColors.royalDark,
                     fontSize: 9.5,
@@ -463,9 +481,9 @@ class _BookingScreenState extends State<BookingScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: GradientButton(
-              label: widget.actionLabel,
+              label: _isSubmitting ? 'Confirming...' : widget.actionLabel,
               icon: Icons.check_circle_rounded,
-              onPressed: _confirmBooking,
+              onPressed: _isSubmitting ? null : () => _confirmBooking(),
             ),
           ),
         ),

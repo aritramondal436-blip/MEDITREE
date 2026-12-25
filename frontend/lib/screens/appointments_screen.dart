@@ -33,6 +33,21 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    try {
+      await AppScope.of(context).loadAppointments();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _cancel(Appointment appointment) async {
     final state = AppScope.of(context);
     final confirmed = await showDialog<bool>(
@@ -66,8 +81,20 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    state.cancelAppointment(appointment.id);
+    if (confirmed != true || !mounted) return;
+    try {
+      await state.cancelAppointment(appointment.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Appointment cancelled.')));
@@ -121,19 +148,47 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       ],
                     ),
                   ),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: AppShadows.card,
-                    ),
-                    child: const Icon(
-                      Icons.calendar_month_rounded,
-                      color: AppColors.royal,
-                      size: 21,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: AppShadows.card,
+                        ),
+                        child: const Icon(
+                          Icons.calendar_month_rounded,
+                          color: AppColors.royal,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: AppShadows.card,
+                        ),
+                        child: IconButton(
+                          onPressed: state.isLoading ? null : () => _refresh(),
+                          icon: state.isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(
+                                  Icons.refresh_rounded,
+                                  color: AppColors.royal,
+                                  size: 20,
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

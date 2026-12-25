@@ -5,8 +5,66 @@ import '../core/app_state.dart';
 import '../core/app_theme.dart';
 import '../widgets/app_chip.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).loadNotifications();
+    } catch (error) {
+      if (mounted) {
+        _error = error.toString().replaceFirst('Exception: ', '');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markRead(AppState state, AppNotification notification) async {
+    if (notification.read) return;
+    try {
+      await state.markNotificationRead(notification.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _markAllRead(AppState state) async {
+    try {
+      await state.markAllNotificationsRead();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +93,14 @@ class NotificationsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  IconButton(
+                    onPressed: _loading ? null : () => _load(),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    tooltip: 'Refresh notifications',
+                  ),
                   if (state.unreadNotificationCount > 0)
                     TextButton(
-                      onPressed: state.markAllNotificationsRead,
+                      onPressed: () => _markAllRead(state),
                       child: const Text(
                         'Mark all read',
                         style: TextStyle(fontSize: 11),
@@ -47,22 +110,50 @@ class NotificationsScreen extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: notifications.isEmpty
-                  ? const _EmptyNotifications()
-                  : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-                      itemCount: notifications.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final notification = notifications[index];
-                        return _NotificationCard(
-                          notification: notification,
-                          onTap: () =>
-                              state.markNotificationRead(notification.id),
-                        );
-                      },
-                    ),
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: AppColors.muted),
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton(
+                                  onPressed: _load,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : notifications.isEmpty
+                          ? const _EmptyNotifications()
+                          : RefreshIndicator(
+                              onRefresh: _load,
+                              child: ListView.separated(
+                                physics: const BouncingScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 10, 20, 30),
+                                itemCount: notifications.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (context, index) {
+                                  final notification = notifications[index];
+                                  return _NotificationCard(
+                                    notification: notification,
+                                    onTap: () =>
+                                        _markRead(state, notification),
+                                  );
+                                },
+                              ),
+                            ),
             ),
           ],
         ),

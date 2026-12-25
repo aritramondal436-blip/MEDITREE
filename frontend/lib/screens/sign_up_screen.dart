@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/app_state.dart';
 import '../core/app_theme.dart';
+import '../services/api_service.dart';
 import '../widgets/auth/auth_background.dart';
 import '../widgets/auth/auth_card.dart';
 import '../widgets/auth/auth_decorations.dart';
@@ -11,7 +13,7 @@ import '../widgets/auth/auth_primary_button.dart';
 import '../widgets/auth/auth_stethoscope_illustration.dart';
 import '../widgets/auth/auth_text_field.dart';
 import '../widgets/auth/medicare_logo.dart';
-import 'login_screen.dart';
+import 'main_shell.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -66,10 +68,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void _goBack() {
     final NavigatorState navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.pop();
-  }
-
-  void _goToLogin() {
-    Navigator.of(context).pushReplacement(premiumRoute(const LoginScreen()));
   }
 
   void _handleGoogleSignUp() {
@@ -128,15 +126,52 @@ class _SignUpScreenState extends State<SignUpScreen> {
       final credential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(email: email, password: password);
       await credential.user?.updateDisplayName(name);
+      try {
+        await ApiService.updateProfile({
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'address': '',
+          'bloodGroup': '',
+          'height': '',
+          'weight': '',
+          'allergies': '',
+        });
+      } catch (_) {
+        // Profile will be created on first load; continue to home.
+      }
       if (!mounted) return;
-      _showMessage('Account created. Please sign in.');
-      _goToLogin();
+      final state = AppScope.of(context);
+      try {
+        await state.loadAll();
+      } catch (_) {}
+      if (!mounted) return;
+      _showMessage('Account created successfully.');
+      Navigator.of(context).pushAndRemoveUntil(
+        premiumRoute(const MainShell()),
+        (route) => false,
+      );
     } on FirebaseAuthException catch (e) {
-      _showMessage(e.message ?? 'Unable to create account.');
+      _showMessage(_friendlyAuthError(e));
     } catch (_) {
-      _showMessage('Unable to create account.');
+      _showMessage('Unable to create account. Please try again.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use':
+        return 'An account already exists for this email.';
+      case 'invalid-email':
+        return 'Enter a valid email address.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 6 characters.';
+      case 'network-request-failed':
+        return 'Network error. Check your connection and try again.';
+      default:
+        return e.message ?? 'Unable to create account. Please try again.';
     }
   }
 
@@ -298,7 +333,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: _goToLogin,
+                                  onPressed: _goBack,
                                   style: TextButton.styleFrom(
                                     foregroundColor: AppColors.deepEmerald,
                                     padding: const EdgeInsets.symmetric(

@@ -227,6 +227,36 @@ class _PharmacyOrdersScreenState extends State<PharmacyOrdersScreen> {
     }
   }
 
+  Future<void> _cancel(MedicineOrder order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel medicine order?'),
+        content: Text('Order for ${order.medicineName} will be cancelled.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep order'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await AppScope.of(context).cancelMedicineOrder(order.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final orders = AppScope.of(context).medicineOrders;
@@ -276,21 +306,15 @@ class _PharmacyOrdersScreenState extends State<PharmacyOrdersScreen> {
                               ],
                               const SizedBox(height: 10),
                               _OrderTracker(status: o.status),
-                              if (o.status != MedicineOrderStatus.delivered && o.status != MedicineOrderStatus.cancelled)
+                              if (o.status == MedicineOrderStatus.placed)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
-                                    onPressed: () {
-                                      final next = switch (o.status) {
-                                        MedicineOrderStatus.placed => MedicineOrderStatus.confirmed,
-                                        MedicineOrderStatus.confirmed => MedicineOrderStatus.packed,
-                                        MedicineOrderStatus.packed => MedicineOrderStatus.outForDelivery,
-                                        MedicineOrderStatus.outForDelivery => MedicineOrderStatus.delivered,
-                                        _ => o.status,
-                                      };
-                                      AppScope.of(context).updateMedicineOrderStatus(o.id, next);
-                                    },
-                                    child: const Text('Advance status (demo)'),
+                                    onPressed: () => _cancel(o),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.danger,
+                                    ),
+                                    child: const Text('Cancel order'),
                                   ),
                                 ),
                             ]),

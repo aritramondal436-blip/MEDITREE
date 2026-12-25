@@ -25,6 +25,18 @@ class _MainShellState extends State<MainShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = AppScope.of(context);
+      if (state.isAuthenticated && !state.hasLoadedOnce) {
+        state.loadAll();
+      }
+    });
+  }
+
   void _selectTab(int index) {
     if (_index == index) return;
     setState(() => _index = index);
@@ -275,16 +287,67 @@ class _MainShellState extends State<MainShell> {
         },
         onHelp: _showHelp,
       ),
-      body: IndexedStack(
-        index: _index,
+      body: Column(
         children: [
-          HomeScreen(
-            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-            onBookNow: _showQuickBooking,
+          if (state.errorMessage != null)
+            Material(
+              color: AppColors.danger.withValues(alpha: 0.1),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AppColors.danger,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        state.errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => state.loadAll(),
+                      icon: const Icon(
+                        Icons.refresh_rounded,
+                        color: AppColors.danger,
+                        size: 18,
+                      ),
+                      tooltip: 'Retry loading data',
+                    ),
+                    IconButton(
+                      onPressed: state.clearError,
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.danger,
+                        size: 18,
+                      ),
+                      tooltip: 'Dismiss',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: IndexedStack(
+              index: _index,
+              children: [
+                HomeScreen(
+                  onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+                  onBookNow: _showQuickBooking,
+                ),
+                const AppointmentsScreen(),
+                const ReportsScreen(),
+                const ProfileScreen(),
+              ],
+            ),
           ),
-          const AppointmentsScreen(),
-          const ReportsScreen(),
-          const ProfileScreen(),
         ],
       ),
       bottomNavigationBar: AppBottomNav(

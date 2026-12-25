@@ -12,6 +12,7 @@ import '../widgets/nearby_care_map.dart';
 import '../widgets/section_header.dart';
 import '../widgets/service_illustration.dart';
 import 'notifications_screen.dart';
+import 'nearby_hospitals_screen.dart';
 import 'services/ambulance_screen.dart';
 import 'services/service_catalog_screen.dart';
 
@@ -90,8 +91,11 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   NearbyCareMapSection(
-                    onViewAll: () =>
-                        _openService(context, ServiceType.hospitals),
+                    onViewAll: () {
+                      Navigator.of(context).push(
+                        premiumRoute(const NearbyHospitalsScreen()),
+                      );
+                    },
                   ),
                   const SizedBox(height: 24),
                   const BenefitsStrip(

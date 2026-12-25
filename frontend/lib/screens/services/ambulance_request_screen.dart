@@ -29,6 +29,7 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
   String? _locationUrl;
   bool _locating = false;
   bool _prefilled = false;
+  bool _isSubmitting = false;
 
   @override
   void didChangeDependencies() {
@@ -113,11 +114,11 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _submitRequest() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _submitRequest() async {
+    if (_isSubmitting || !(_formKey.currentState?.validate() ?? false)) return;
     final now = DateTime.now();
     final request = AmbulanceRequest(
-      id: 'AMB-${now.millisecondsSinceEpoch}',
+      id: '',
       pickupAddress: _pickupController.text.trim(),
       destinationAddress: _destinationController.text.trim(),
       patientName: _nameController.text.trim(),
@@ -128,7 +129,18 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       longitude: _longitude,
       locationUrl: _locationUrl,
     );
-    AppScope.of(context).requestAmbulance(request);
+    setState(() => _isSubmitting = true);
+    final AmbulanceRequest created;
+    try {
+      created = await AppScope.of(context).requestAmbulance(request);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      return;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+    if (!mounted) return;
 
     showDialog<void>(
       context: context,
@@ -136,9 +148,9 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Ambulance requested'),
         content: Text(
-          'Request ID: ${request.id}\n'
-          'Pickup: ${request.pickupAddress}\n'
-          'Destination: ${request.destinationAddress}',
+          'Request ID: ${created.id}\n'
+          'Pickup: ${created.pickupAddress}\n'
+          'Destination: ${created.destinationAddress}',
         ),
         actions: [
           TextButton(
@@ -315,10 +327,10 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
             ),
             const SizedBox(height: 20),
             GradientButton(
-              label: 'Request ambulance now',
+              label: _isSubmitting ? 'Sending request...' : 'Request ambulance now',
               icon: Icons.emergency_rounded,
               colors: const [Color(0xFFDC2626), Color(0xFFEF4444)],
-              onPressed: _submitRequest,
+              onPressed: _isSubmitting ? null : () => _submitRequest(),
             ),
           ],
         ),

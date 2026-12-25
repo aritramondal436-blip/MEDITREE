@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'formatters.dart';
+
 enum ServiceType { ambulance, doctors, hospitals, pharmacy, nurses, tests }
 
 extension ServiceTypeInfo on ServiceType {
@@ -96,6 +98,58 @@ class UserProfile {
       allergies: allergies ?? this.allergies,
     );
   }
+
+  Map<String, dynamic> toApiJson() => {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'address': address,
+        'bloodGroup': bloodGroup,
+        'height': height,
+        'weight': weight,
+        'allergies': allergies,
+      };
+
+  factory UserProfile.fromApiJson(
+    Map<String, dynamic> json, {
+    String? fallbackEmail,
+  }) {
+    return UserProfile(
+      name: (json['name'] ?? '').toString().trim().isEmpty
+          ? 'MediCare User'
+          : json['name'].toString(),
+      email: (json['email'] ?? fallbackEmail ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      bloodGroup: (json['bloodGroup'] ?? '').toString(),
+      memberSince: 'Member since ${DateTime.now().year}',
+      height: (json['height'] ?? '').toString().isEmpty
+          ? '172 cm'
+          : json['height'].toString(),
+      weight: (json['weight'] ?? '').toString().isEmpty
+          ? '68 kg'
+          : json['weight'].toString(),
+      allergies: (json['allergies'] ?? '').toString().isEmpty
+          ? 'None reported'
+          : json['allergies'].toString(),
+    );
+  }
+}
+
+DateTime? _parseDate(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value)?.toLocal();
+}
+
+String _relativeTime(DateTime? date) {
+  if (date == null) return 'Just now';
+  final difference = DateTime.now().difference(date);
+  if (difference.inMinutes < 1) return 'Just now';
+  if (difference.inMinutes < 60) return '${difference.inMinutes} min ago';
+  if (difference.inHours < 24) return '${difference.inHours} hours ago';
+  if (difference.inDays == 1) return 'Yesterday';
+  if (difference.inDays < 7) return '${difference.inDays} days ago';
+  return '${date.day}/${date.month}/${date.year}';
 }
 
 enum AppointmentStatus { upcoming, completed, cancelled }
@@ -192,6 +246,44 @@ class AmbulanceRequest {
       eta: eta,
     );
   }
+
+  Map<String, dynamic> toApiJson() => {
+        'pickupAddress': pickupAddress,
+        'destinationAddress': destinationAddress,
+        'patientName': patientName,
+        'phone': phone,
+        'notes': notes,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
+  factory AmbulanceRequest.fromApiJson(Map<String, dynamic> json) {
+    final lat = json['latitude'];
+    final lon = json['longitude'];
+    final statusValue = (json['status'] ?? 'requested').toString();
+    final status = AmbulanceRequestStatus.values.firstWhere(
+      (value) => value.name == statusValue,
+      orElse: () => AmbulanceRequestStatus.requested,
+    );
+    final latValue = lat is num ? lat.toDouble() : null;
+    final lonValue = lon is num ? lon.toDouble() : null;
+    return AmbulanceRequest(
+      id: (json['id'] ?? '').toString(),
+      pickupAddress: (json['pickupAddress'] ?? '').toString(),
+      destinationAddress: (json['destinationAddress'] ?? '').toString(),
+      patientName: (json['patientName'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      notes: (json['notes'] ?? '').toString(),
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now(),
+      latitude: latValue,
+      longitude: lonValue,
+      locationUrl: latValue != null && lonValue != null
+          ? 'https://www.openstreetmap.org/?mlat=$latValue&mlon=$lonValue'
+              '#map=16/$latValue/$lonValue'
+          : null,
+      status: status,
+    );
+  }
 }
 
 class Appointment {
@@ -228,6 +320,44 @@ class Appointment {
       location: location,
       price: price,
       status: status ?? this.status,
+    );
+  }
+
+  Map<String, dynamic> toApiJson() => {
+        'service': service.name,
+        'title': title,
+        'subtitle': subtitle,
+        'date':
+            '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+        'time': time,
+        'location': location,
+        'price': price,
+      };
+
+  factory Appointment.fromApiJson(Map<String, dynamic> json) {
+    final serviceValue = (json['service'] ?? 'doctors').toString();
+    final service = ServiceType.values.firstWhere(
+      (value) => value.name == serviceValue,
+      orElse: () => ServiceType.doctors,
+    );
+    final statusValue = (json['status'] ?? 'upcoming').toString();
+    final status = switch (statusValue) {
+      'cancelled' => AppointmentStatus.cancelled,
+      'completed' => AppointmentStatus.completed,
+      _ => AppointmentStatus.upcoming,
+    };
+    return Appointment(
+      id: (json['id'] ?? '').toString(),
+      service: service,
+      title: (json['title'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? '').toString(),
+      date: _parseDate(json['date']) ??
+          _parseDate(json['createdAt']) ??
+          DateTime.now(),
+      time: (json['time'] ?? '').toString(),
+      location: (json['location'] ?? '').toString(),
+      price: (json['price'] ?? '').toString(),
+      status: status,
     );
   }
 }
@@ -270,6 +400,22 @@ class MedicalReport {
   final List<ReportParameter> parameters;
 
   bool get isReady => status.toLowerCase() == 'ready';
+
+  factory MedicalReport.fromApiJson(Map<String, dynamic> json) {
+    final date = _parseDate(json['createdAt']) ??
+        _parseDate(json['date']) ??
+        DateTime.now();
+    return MedicalReport(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? 'Medical report').toString(),
+      lab: (json['lab'] ?? 'MediCare Labs').toString(),
+      category: (json['category'] ?? 'Pathology').toString(),
+      date: '${date.day} ${monthShort[date.month - 1]} ${date.year}',
+      status: (json['status'] ?? 'Pending').toString(),
+      summary: (json['summary'] ?? 'No summary available.').toString(),
+      parameters: const [],
+    );
+  }
 }
 
 enum AppNotificationType { appointment, report, offer, system }
@@ -299,6 +445,29 @@ class AppNotification {
       time: time,
       type: type,
       read: read ?? this.read,
+    );
+  }
+
+  factory AppNotification.fromApiJson(Map<String, dynamic> json) {
+    final title = (json['title'] ?? 'Update').toString();
+    final message = (json['message'] ?? '').toString();
+    final combined = '$title $message'.toLowerCase();
+    final type = combined.contains('report')
+        ? AppNotificationType.report
+        : combined.contains('offer') || combined.contains('discount')
+        ? AppNotificationType.offer
+        : combined.contains('booking') ||
+            combined.contains('appointment') ||
+            combined.contains('ambulance')
+        ? AppNotificationType.appointment
+        : AppNotificationType.system;
+    return AppNotification(
+      id: (json['id'] ?? '').toString(),
+      title: title,
+      message: message,
+      time: _relativeTime(_parseDate(json['createdAt'])),
+      type: type,
+      read: json['read'] == true,
     );
   }
 }

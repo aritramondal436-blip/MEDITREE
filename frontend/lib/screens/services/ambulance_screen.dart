@@ -28,12 +28,24 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
     super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      await AppScope.of(context).loadAmbulanceRequests();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not refresh ambulance requests.')),
+      );
+    }
   }
 
   void _requestAmbulance() {
@@ -444,7 +456,7 @@ class _LiveMapCard extends StatelessWidget {
                     _LiveDot(),
                     SizedBox(width: 5),
                     Text(
-                      'LIVE TRACKING',
+                      'REQUEST STATUS',
                       style: TextStyle(
                         color: AppColors.ink,
                         fontSize: 7.5,
@@ -460,7 +472,7 @@ class _LiveMapCard extends StatelessWidget {
               top: 12,
               right: 12,
               child: AppChip(
-                label: '3 nearby',
+                label: '24x7 dispatch',
                 color: AppColors.royal,
                 icon: Icons.airport_shuttle_rounded,
                 dense: true,
@@ -543,7 +555,11 @@ class _LiveMapCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            request?.assignedUnit ?? 'CityCare Ambulance 12',
+                            request == null
+                                ? 'No active ambulance request'
+                                : request.destinationAddress,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.ink,
                               fontSize: 10.5,
@@ -553,8 +569,10 @@ class _LiveMapCard extends StatelessWidget {
                           const SizedBox(height: 1),
                           Text(
                             request == null
-                                ? '1.2 km away - arriving in 4 min'
-                                : '${request.status.label} • ETA ${request.eta}',
+                                ? 'Request an ambulance to see live status here.'
+                                : '${request.status.label} • ${request.pickupAddress}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 8.5,
@@ -564,15 +582,15 @@ class _LiveMapCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    AppChip(
-                      label: request?.status.label ?? 'En route',
-                      color: request == null ||
-                              request.status == AmbulanceRequestStatus.arrived ||
-                              request.status == AmbulanceRequestStatus.completed
-                          ? AppColors.success
-                          : AppColors.danger,
-                      dense: true,
-                    ),
+                    if (request != null)
+                      AppChip(
+                        label: request.status.label,
+                        color: request.status ==
+                                AmbulanceRequestStatus.cancelled
+                            ? AppColors.muted
+                            : AppColors.danger,
+                        dense: true,
+                      ),
                   ],
                 ),
               ),

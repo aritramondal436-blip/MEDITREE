@@ -1,19 +1,33 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 
 import '../services/api_service.dart';
-import 'app_data.dart';
 import 'app_models.dart';
 
 class AppState extends ChangeNotifier {
-  UserProfile _user = sampleUser;
-  final List<Appointment> _appointments = seedAppointments();
-  final List<MedicalReport> _reports = seedReports();
-  final List<AppNotification> _notifications = seedNotifications();
+  AppState({UserProfile? initialUser}) : _user = initialUser ?? _anonymousUser;
+
+  static const UserProfile _anonymousUser = UserProfile(
+    name: 'Patient',
+    email: '',
+    phone: '',
+    address: '',
+    bloodGroup: '',
+    memberSince: '',
+  );
+
+  UserProfile _user;
+  final List<Appointment> _appointments = [];
+  final List<MedicalReport> _reports = [];
+  final List<AppNotification> _notifications = [];
   final List<MedicineOrder> _medicineOrders = [];
   final List<AmbulanceRequest> _ambulanceRequests = [];
 
   bool notificationsEnabled = true;
   bool biometricEnabled = false;
+  bool isLoading = false;
+  bool hasLoadedOnce = false;
+  String? errorMessage;
 
   UserProfile get user => _user;
   List<Appointment> get appointments => List.unmodifiable(_appointments);
@@ -36,152 +50,304 @@ class AppState extends ChangeNotifier {
 
   int get readyReportCount => _reports.where((report) => report.isReady).length;
 
-  void addAppointment(Appointment appointment) {
-    _appointments.insert(0, appointment);
-    _notifications.insert(
-      0,
-      AppNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Booking confirmed',
-        message:
-            '${appointment.title} is confirmed for ${appointment.time}. We will remind you before your visit.',
-        time: 'Just now',
-        type: AppNotificationType.appointment,
-      ),
-    );
-    notifyListeners();
-  }
-
-  void requestAmbulance(AmbulanceRequest request) {
-    _ambulanceRequests.insert(0, request);
-    _appointments.insert(
-      0,
-      Appointment(
-        id: 'APT-${request.id}',
-        service: ServiceType.ambulance,
-        title: 'Emergency ambulance',
-        subtitle: '${request.pickupAddress} → ${request.destinationAddress}',
-        date: request.createdAt,
-        time: 'Now',
-        location: request.pickupAddress,
-        price: 'Rs. 499 base',
-      ),
-    );
-    _notifications.insert(
-      0,
-      AppNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Ambulance requested',
-        message: 'Help is being dispatched to ${request.pickupAddress}.',
-        time: 'Just now',
-        type: AppNotificationType.appointment,
-      ),
-    );
-    notifyListeners();
-  }
-
-  void updateAmbulanceRequestStatus(
-    String id,
-    AmbulanceRequestStatus status,
-  ) {
-    final index = _ambulanceRequests.indexWhere((request) => request.id == id);
-    if (index == -1) return;
-    _ambulanceRequests[index] = _ambulanceRequests[index].copyWith(
-      status: status,
-    );
-    final appointmentId = 'APT-$id';
-    final appointmentIndex = _appointments.indexWhere(
-      (appointment) => appointment.id == appointmentId,
-    );
-    if (appointmentIndex != -1) {
-      final appointmentStatus = switch (status) {
-        AmbulanceRequestStatus.completed => AppointmentStatus.completed,
-        AmbulanceRequestStatus.cancelled => AppointmentStatus.cancelled,
-        _ => AppointmentStatus.upcoming,
-      };
-      _appointments[appointmentIndex] = _appointments[appointmentIndex]
-          .copyWith(status: appointmentStatus);
+  bool get isAuthenticated {
+    try {
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
     }
-    _notifications.insert(
-      0,
-      AppNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Ambulance status updated',
-        message: 'Your ambulance request is now ${status.label.toLowerCase()}.',
-        time: 'Just now',
-        type: AppNotificationType.appointment,
-      ),
-    );
+  }
+
+  void clearError() {
+    if (errorMessage == null) return;
+    errorMessage = null;
     notifyListeners();
+  }
+
+  void _fail(Object error) {
+    final message = error is ApiException
+        ? error.message
+        : error.toString().replaceFirst('Exception: ', '');
+    errorMessage = message.isEmpty ? 'Something went wrong. Please try again.' : message;
+    notifyListeners();
+  }
+
+  Future<void> loadAll() async {
+    if (!isAuthenticated) return;
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    final failures = <String>[];
+    Future<void> run(String label, Future<void> Function() fn) async {
+      try {
+        await fn();
+      } catch (e) {
+        failures.add(label);
+      }
+    }
+    try {
+      await _loadProfile();
+    } catch (_) {
+      failures.add('profile');
+    }
+    await Future.wait<void>([
+      run('appointments', loadAppointments),
+      run('ambulance requests', loadAmbulanceRequests),
+      run('medicine orders', loadMedicineOrders),
+      run('notifications', loadNotifications),
+      run('reports', loadReports),
+    ]);
+    hasLoadedOnce = true;
+    isLoading = false;
+    if (failures.isNotEmpty && errorMessage == null) {
+      errorMessage = 'Could not load: ${failures.join(', ')}. Pull to retry.';
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadProfile() async {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    if (firebaseUser == null) return;
+    try {
+      final data = await ApiService.getProfile();
+      _user = UserProfile.fromApiJson(
+        data,
+        fallbackEmail: firebaseUser.email,
+      );
+    } on ApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
+      final created = await ApiService.updateProfile({
+        'name': firebaseUser.displayName?.trim().isEmpty == false
+            ? firebaseUser.displayName!.trim()
+            : (firebaseUser.email ?? 'MediCare User').split('@').first,
+        'email': firebaseUser.email ?? '',
+        'phone': '',
+        'address': '',
+        'bloodGroup': '',
+        'height': '',
+        'weight': '',
+        'allergies': '',
+      });
+      _user = UserProfile.fromApiJson(
+        created,
+        fallbackEmail: firebaseUser.email,
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<void> loadProfile() async {
+    try {
+      await _loadProfile();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> updateProfile(UserProfile profile) async {
+    try {
+      final data = await ApiService.updateProfile(profile.toApiJson());
+      _user = UserProfile.fromApiJson(data, fallbackEmail: profile.email);
+      errorMessage = null;
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> loadAppointments() async {
+    try {
+      final items = await ApiService.getAppointments();
+      _appointments
+        ..clear()
+        ..addAll(items.map(Appointment.fromApiJson));
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<Appointment> addAppointment(Appointment appointment) async {
+    try {
+      final data = await ApiService.placeAppointment(appointment.toApiJson());
+      final created = Appointment.fromApiJson(data);
+      _appointments.insert(0, created);
+      await loadNotifications();
+      errorMessage = null;
+      notifyListeners();
+      return created;
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> cancelAppointment(String id) async {
+    try {
+      final data = await ApiService.cancelAppointment(id);
+      final index = _appointments.indexWhere((item) => item.id == id);
+      if (index != -1) {
+        _appointments[index] = Appointment.fromApiJson(data);
+      }
+      await loadNotifications();
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> loadAmbulanceRequests() async {
+    try {
+      final items = await ApiService.getAmbulanceRequests();
+      _ambulanceRequests
+        ..clear()
+        ..addAll(items.map(AmbulanceRequest.fromApiJson));
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<AmbulanceRequest> requestAmbulance(AmbulanceRequest request) async {
+    try {
+      final data = await ApiService.placeAmbulanceRequest(request.toApiJson());
+      final created = AmbulanceRequest.fromApiJson(data);
+      _ambulanceRequests.insert(0, created);
+      await loadNotifications();
+      errorMessage = null;
+      notifyListeners();
+      return created;
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> cancelAmbulanceRequest(String id) async {
+    try {
+      final data = await ApiService.cancelAmbulanceRequest(id);
+      final index = _ambulanceRequests.indexWhere((item) => item.id == id);
+      if (index != -1) {
+        _ambulanceRequests[index] = AmbulanceRequest.fromApiJson(data);
+      }
+      await loadNotifications();
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
   Future<MedicineOrder> placeMedicineOrder(MedicineOrder order) async {
-    final created = MedicineOrder.fromJson(
-      await ApiService.placeMedicineOrder(order.toApiJson()),
-    );
-    _medicineOrders.insert(0, created);
-    _notifications.insert(
-      0,
-      AppNotification(
-        id: 'NTF-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Medicine order placed',
-        message:
-            '${created.medicineName} (x${created.quantity}) has been placed. You can track status in Pharmacy orders.',
-        time: 'Just now',
-        type: AppNotificationType.system,
-      ),
-    );
-    notifyListeners();
-    return created;
+    try {
+      final data = await ApiService.placeMedicineOrder(order.toApiJson());
+      final created = MedicineOrder.fromJson(data);
+      _medicineOrders.insert(0, created);
+      await loadNotifications();
+      errorMessage = null;
+      notifyListeners();
+      return created;
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
   Future<void> loadMedicineOrders() async {
-    final items = await ApiService.getMedicineOrders();
-    _medicineOrders
-      ..clear()
-      ..addAll(items.map(MedicineOrder.fromJson));
-    notifyListeners();
+    try {
+      final items = await ApiService.getMedicineOrders();
+      _medicineOrders
+        ..clear()
+        ..addAll(items.map(MedicineOrder.fromJson));
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
-  void updateMedicineOrderStatus(String id, MedicineOrderStatus status) {
-    final index = _medicineOrders.indexWhere((o) => o.id == id);
-    if (index == -1) return;
-    _medicineOrders[index] = _medicineOrders[index].copyWith(status: status);
-    notifyListeners();
+  Future<void> cancelMedicineOrder(String id) async {
+    try {
+      final data = await ApiService.cancelMedicineOrder(id);
+      final index = _medicineOrders.indexWhere((item) => item.id == id);
+      if (index != -1) {
+        _medicineOrders[index] = MedicineOrder.fromJson(data);
+      }
+      await loadNotifications();
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
-  void cancelAppointment(String id) {
-    final index = _appointments.indexWhere(
-      (appointment) => appointment.id == id,
-    );
-    if (index == -1) return;
-    _appointments[index] = _appointments[index].copyWith(
-      status: AppointmentStatus.cancelled,
-    );
-    notifyListeners();
+  Future<void> loadReports() async {
+    try {
+      final items = await ApiService.getReports();
+      _reports
+        ..clear()
+        ..addAll(items.map(MedicalReport.fromApiJson));
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
-  void updateProfile(UserProfile profile) {
-    _user = profile;
-    notifyListeners();
+  Future<void> loadNotifications() async {
+    try {
+      final items = await ApiService.getNotifications();
+      _notifications
+        ..clear()
+        ..addAll(items.map(AppNotification.fromApiJson));
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
-  void markNotificationRead(String id) {
+  Future<void> markNotificationRead(String id) async {
     final index = _notifications.indexWhere(
       (notification) => notification.id == id,
     );
     if (index == -1 || _notifications[index].read) return;
-    _notifications[index] = _notifications[index].copyWith(read: true);
-    notifyListeners();
+    try {
+      final data = await ApiService.markNotificationRead(id);
+      _notifications[index] = AppNotification.fromApiJson(data);
+      notifyListeners();
+    } catch (error) {
+      _fail(error);
+      rethrow;
+    }
   }
 
-  void markAllNotificationsRead() {
-    for (var i = 0; i < _notifications.length; i++) {
-      if (!_notifications[i].read) {
-        _notifications[i] = _notifications[i].copyWith(read: true);
-      }
+  Future<void> markAllNotificationsRead() async {
+    final unread = _notifications
+        .where((notification) => !notification.read)
+        .toList();
+    if (unread.isEmpty) return;
+    try {
+      await ApiService.markAllNotificationsRead(
+        unread
+            .map(
+              (n) => {
+                'id': n.id,
+                'read': n.read,
+              },
+            )
+            .toList(),
+      );
+      await loadNotifications();
+    } catch (error) {
+      _fail(error);
+      rethrow;
     }
-    notifyListeners();
   }
 
   void setNotificationsEnabled(bool value) {

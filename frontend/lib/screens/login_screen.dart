@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/app_state.dart';
 import '../core/app_theme.dart';
 import '../widgets/auth/auth_background.dart';
 import '../widgets/auth/auth_card.dart';
@@ -26,7 +27,6 @@ class _LoginScreenState extends State<LoginScreen> {
   static final RegExp _emailPattern = RegExp(
     r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
   );
-  static final RegExp _phonePattern = RegExp(r'^\+?[\d\s-]{7,15}$');
 
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -54,14 +54,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  bool _isIdentifierValid(String value) {
-    if (_emailPattern.hasMatch(value)) return true;
-    final String digits = value.replaceAll(RegExp(r'[\s+-]'), '');
-    return _phonePattern.hasMatch(value) &&
-        digits.length >= 7 &&
-        digits.length <= 15;
-  }
-
   void _clearIdentifierError(String _) {
     if (_identifierError != null) {
       setState(() => _identifierError = null);
@@ -80,10 +72,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _identifierError = identifier.isEmpty
-          ? 'Email address or phone number is required'
-          : _isIdentifierValid(identifier)
+          ? 'Email address is required'
+          : _emailPattern.hasMatch(identifier)
           ? null
-          : 'Enter a valid email address or phone number';
+          : 'Enter a valid email address';
       _passwordError = password.isEmpty
           ? 'Password is required'
           : password.length < 6
@@ -92,10 +84,6 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (_identifierError != null || _passwordError != null) return;
-    if (!_emailPattern.hasMatch(identifier)) {
-      _showMessage('Please sign in with your email address.');
-      return;
-    }
     if (!mounted || _isSubmitting) return;
 
     setState(() => _isSubmitting = true);
@@ -104,15 +92,40 @@ class _LoginScreenState extends State<LoginScreen> {
         email: identifier,
         password: password,
       );
+      final state = AppScope.of(context);
+      try {
+        await state.loadAll();
+      } catch (_) {
+        // loadAll reports errors via AppState.errorMessage; don't block sign-in.
+      }
       if (!mounted) return;
       _showMessage('Signed in successfully.');
       Navigator.of(context).pushReplacement(premiumRoute(const MainShell()));
     } on FirebaseAuthException catch (e) {
-      _showMessage(e.message ?? 'Unable to sign in. Please try again.');
+      _showMessage(_friendlyAuthError(e));
     } catch (_) {
       _showMessage('Unable to sign in. Please try again.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Incorrect email or password.';
+      case 'invalid-email':
+        return 'Enter a valid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      case 'network-request-failed':
+        return 'Network error. Check your connection and try again.';
+      default:
+        return e.message ?? 'Unable to sign in. Please try again.';
     }
   }
 
@@ -187,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               key: const Key('login-email'),
                               controller: _identifierController,
                               focusNode: _identifierFocus,
-                              hint: 'Email Address or Phone Number',
+                              hint: 'Email Address',
                               icon: Icons.mail_outline_rounded,
                               errorText: _identifierError,
                               keyboardType: TextInputType.emailAddress,
