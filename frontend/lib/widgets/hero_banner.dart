@@ -1,12 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 
 class HeroBanner extends StatelessWidget {
-  const HeroBanner({
-    super.key,
-    required this.onBookNow,
-  });
+  const HeroBanner({super.key, required this.onBookNow});
 
   final VoidCallback onBookNow;
 
@@ -17,6 +16,7 @@ class HeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(30),
@@ -37,6 +37,8 @@ class HeroBanner extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.hardEdge,
           children: [
             const Positioned.fill(
               child: DecoratedBox(
@@ -44,109 +46,92 @@ class HeroBanner extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white,
-                      Color(0xFFF6FCFA),
-                      _softMint,
-                    ],
+                    colors: [Colors.white, Color(0xFFF6FCFA), _softMint],
                   ),
                 ),
               ),
             ),
             Positioned(
-              top: -34,
-              right: 120,
+              top: -42,
+              right: -20,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 120,
+                height: 120,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primaryMint.withValues(alpha: 0.28),
+                  color: AppColors.primaryMint.withValues(alpha: 0.20),
                 ),
               ),
             ),
             Positioned(
-              bottom: -44,
+              bottom: -52,
               left: -24,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 116,
+                height: 116,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _softMint.withValues(alpha: 0.95),
+                  color: _softMint.withValues(alpha: 0.90),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 26, 14, 22),
+              padding: const EdgeInsets.fromLTRB(22, 20, 14, 20),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 360;
+                  final compact = constraints.maxWidth < 270;
+                  final headingSize = compact ? 22.0 : 23.0;
+                  final illustrationWidth = (constraints.maxWidth * 0.44).clamp(
+                    108.0,
+                    128.0,
+                  );
+                  final illustrationHeight = illustrationWidth * (224 / 176);
                   final textBlock = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Your Health,',
-                        maxLines: 1,
+                      Text(
+                        'Your Health,\nOur Priority',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.ink,
-                          fontSize: 34,
-                          height: 1.08,
+                          fontSize: headingSize,
+                          height: 1.1,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
+                          letterSpacing: -0.7,
                         ),
                       ),
+                      const SizedBox(height: 6),
                       const Text(
-                        'Our Priority',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.ink,
-                          fontSize: 34,
-                          height: 1.08,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Book services, tests and get\ncare easily.',
+                        'Book services, tests and get care easily.',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.mutedNavy,
-                          fontSize: 15,
-                          height: 1.45,
+                          fontSize: 12.5,
+                          height: 1.35,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      _BookNowButton(onTap: onBookNow),
+                      const SizedBox(height: 12),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _BookNowButton(onTap: onBookNow),
+                      ),
                     ],
                   );
-                  if (compact) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        textBlock,
-                        const SizedBox(height: 8),
-                        const Align(
-                          alignment: Alignment.centerRight,
-                          child: SizedBox(width: 214, height: 194, child: _HeroIllustration()),
-                        ),
-                      ],
-                    );
-                  }
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(flex: 5, child: textBlock),
-                      const SizedBox(width: 4),
-                      const Expanded(
-                        flex: 6,
-                        child: SizedBox(height: 244, child: _HeroIllustration()),
+                      Expanded(child: textBlock),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: illustrationWidth,
+                        height: illustrationHeight,
+                        child: const _HeroIllustration(),
                       ),
                     ],
                   );
@@ -174,20 +159,20 @@ class _BookNowButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
             color: AppColors.heroCta,
             borderRadius: BorderRadius.circular(999),
             boxShadow: [
               BoxShadow(
-                color: AppColors.heroCta.withValues(alpha: 0.28),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
+                color: AppColors.heroCta.withValues(alpha: 0.24),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
               ),
             ],
           ),
@@ -198,17 +183,13 @@ class _BookNowButton extends StatelessWidget {
                 'Book Now',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.1,
                 ),
               ),
-              SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
+              SizedBox(width: 6),
+              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
             ],
           ),
         ),
@@ -220,126 +201,117 @@ class _BookNowButton extends StatelessWidget {
 class _HeroIllustration extends StatelessWidget {
   const _HeroIllustration();
 
-  static const _darkGreen = Color(0xFF087A58);
-  static const _softMint = Color(0xFFEAF6F0);
+  // Visible content bounds of the supplied medical illustrations.
+  static const _doctorAspect = 1106 / 1422;
+  static const _doctorLeftTrim = 0.186;
+  static const _doctorRightEdge = 0.791;
+  static const _patientAspect = 1639 / 2047;
+  static const _patientLeftTrim = 0.172;
+
+  // Reference composition (logical px) used as the contain-fit canvas.
+  static const _canvasWidth = 176.0;
+  static const _canvasHeight = 224.0;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final s = (w / 320 < h / 255 ? w / 320 : h / 255).clamp(0.52, 1.0);
-        final ground = 10.0 * s;
-        final doctorH = 224.0 * s;
-        final doctorW = doctorH * (700 / 900);
-        final patientH = doctorH / 1.5;
-        final patientW = patientH * 0.8;
-        final halo = 232.0 * s;
+        final s = math.min(
+          constraints.maxWidth / _canvasWidth,
+          constraints.maxHeight / _canvasHeight,
+        );
+        final doctorHeight = _canvasHeight * s;
+        final doctorWidth = doctorHeight * _doctorAspect;
+        final patientHeight = doctorHeight * (2 / 3);
+        final patientWidth = patientHeight * _patientAspect;
 
-        return Stack(
-          clipBehavior: Clip.none,
+        final doctorVisibleRight =
+            -_doctorLeftTrim * doctorWidth + _doctorRightEdge * doctorWidth;
+        final patientLeft =
+            doctorVisibleRight - 8 * s - _patientLeftTrim * patientWidth;
+
+        return Align(
           alignment: Alignment.bottomRight,
-          children: [
-            Positioned(
-              right: 20 * s,
-              bottom: 20 * s,
-              child: Container(
-                width: halo,
-                height: halo,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFD9F1E8).withValues(alpha: 0.95),
-                      _softMint.withValues(alpha: 0.62),
-                      _softMint.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0.0, 0.60, 1.0],
+          child: SizedBox(
+            width: _canvasWidth * s,
+            height: _canvasHeight * s,
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 4 * s,
+                  top: 6 * s,
+                  child: Container(
+                    width: 168 * s,
+                    height: 168 * s,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFFD9F1E8).withValues(alpha: 0.55),
+                          const Color(0xFFEAF6F0).withValues(alpha: 0.18),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.62, 1.0],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 46 * s,
-              bottom: 40 * s,
-              child: Container(
-                width: 172 * s,
-                height: 172 * s,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.28),
-                  border: Border.all(color: const Color(0xFFDCEDEA), width: 1),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 16 * s,
-              bottom: ground - 3 * s,
-              child: Container(
-                width: 258 * s,
-                height: 30 * s,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.elliptical(258 * s, 30 * s)),
-                  gradient: RadialGradient(
-                    colors: [
-                      _darkGreen.withValues(alpha: 0.14),
-                      _darkGreen.withValues(alpha: 0.05),
-                      _darkGreen.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0.0, 0.55, 1.0],
+                Positioned(
+                  left: 46 * s,
+                  bottom: 0,
+                  child: Container(
+                    width: 104 * s,
+                    height: 16 * s,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(
+                        Radius.elliptical(104 * s, 16 * s),
+                      ),
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF087A58).withValues(alpha: 0.10),
+                          const Color(0xFF087A58).withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 112 * s,
-              bottom: ground - 2 * s,
-              child: Container(
-                width: 92 * s,
-                height: 14 * s,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.elliptical(92 * s, 14 * s)),
-                  gradient: RadialGradient(
-                    colors: [
-                      _darkGreen.withValues(alpha: 0.10),
-                      _darkGreen.withValues(alpha: 0.0),
-                    ],
+                Positioned(
+                  left: -_doctorLeftTrim * doctorWidth,
+                  bottom: 0,
+                  child: SizedBox(
+                    width: doctorWidth,
+                    height: doctorHeight,
+                    child: Image.asset(
+                      'assets/images/hero/doctor.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomRight,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 10 * s,
-              bottom: ground,
-              child: SizedBox(
-                width: patientW,
-                height: patientH,
-                child: Image.asset(
-                  'assets/images/hero/patient.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+                Positioned(
+                  left: patientLeft,
+                  bottom: 0,
+                  child: SizedBox(
+                    width: patientWidth,
+                    height: patientHeight,
+                    child: Image.asset(
+                      'assets/images/hero/patient.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomRight,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-            Positioned(
-              right: 86 * s,
-              bottom: ground,
-              child: SizedBox(
-                width: doctorW,
-                height: doctorH,
-                child: Image.asset(
-                  'assets/images/hero/doctor.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

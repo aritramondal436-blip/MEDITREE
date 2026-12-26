@@ -17,7 +17,10 @@ class ApiException implements Exception {
 class ApiService {
   ApiService._();
 
-  static const String baseUrl = 'https://meditree-lceo.onrender.com';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://meditree-lceo.onrender.com',
+  );
   static const Duration timeout = Duration(seconds: 20);
 
   static Future<Map<String, String>> _authHeaders() async {
