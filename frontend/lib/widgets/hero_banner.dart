@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 
 class HeroBanner extends StatelessWidget {
-  const HeroBanner({
-    super.key,
-    required this.onBookNow,
-  });
+  const HeroBanner({super.key, required this.onBookNow});
 
   final VoidCallback onBookNow;
 
@@ -17,6 +14,7 @@ class HeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(30),
@@ -44,33 +42,29 @@ class HeroBanner extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white,
-                      Color(0xFFF6FCFA),
-                      _softMint,
-                    ],
+                    colors: [Colors.white, Color(0xFFF6FCFA), _softMint],
                   ),
                 ),
               ),
             ),
             Positioned(
-              top: -34,
-              right: 120,
+              top: -46,
+              right: -18,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 132,
+                height: 132,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primaryMint.withValues(alpha: 0.28),
+                  color: AppColors.primaryMint.withValues(alpha: 0.24),
                 ),
               ),
             ),
             Positioned(
-              bottom: -44,
-              left: -24,
+              bottom: -58,
+              left: -28,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 132,
+                height: 132,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _softMint.withValues(alpha: 0.95),
@@ -78,75 +72,62 @@ class HeroBanner extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 26, 14, 22),
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 360;
+                  final compact = constraints.maxWidth < 300;
+                  final headingSize = compact ? 22.0 : 23.0;
+                  final illustrationWidth = (constraints.maxWidth * 0.4).clamp(
+                    108.0,
+                    140.0,
+                  );
+                  final illustrationHeight = illustrationWidth * 1.12;
                   final textBlock = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Your Health,',
-                        maxLines: 1,
+                      Text(
+                        'Your Health,\nOur Priority',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.ink,
-                          fontSize: 34,
-                          height: 1.08,
+                          fontSize: headingSize,
+                          height: 1.1,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
+                          letterSpacing: -0.7,
                         ),
                       ),
+                      const SizedBox(height: 6),
                       const Text(
-                        'Our Priority',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.ink,
-                          fontSize: 34,
-                          height: 1.08,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Book services, tests and get\ncare easily.',
+                        'Book services, tests and get care easily.',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.mutedNavy,
-                          fontSize: 15,
-                          height: 1.45,
+                          fontSize: 12.5,
+                          height: 1.35,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      _BookNowButton(onTap: onBookNow),
+                      const SizedBox(height: 12),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _BookNowButton(onTap: onBookNow),
+                      ),
                     ],
                   );
-                  if (compact) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        textBlock,
-                        const SizedBox(height: 8),
-                        const Align(
-                          alignment: Alignment.centerRight,
-                          child: SizedBox(width: 214, height: 194, child: _HeroIllustration()),
-                        ),
-                      ],
-                    );
-                  }
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(flex: 5, child: textBlock),
+                      Expanded(child: textBlock),
                       const SizedBox(width: 4),
-                      const Expanded(
-                        flex: 6,
-                        child: SizedBox(height: 244, child: _HeroIllustration()),
+                      SizedBox(
+                        width: illustrationWidth,
+                        height: illustrationHeight,
+                        child: const _HeroIllustration(),
                       ),
                     ],
                   );
@@ -174,20 +155,20 @@ class _BookNowButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
             color: AppColors.heroCta,
             borderRadius: BorderRadius.circular(999),
             boxShadow: [
               BoxShadow(
-                color: AppColors.heroCta.withValues(alpha: 0.28),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
+                color: AppColors.heroCta.withValues(alpha: 0.24),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
               ),
             ],
           ),
@@ -198,17 +179,13 @@ class _BookNowButton extends StatelessWidget {
                 'Book Now',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.1,
                 ),
               ),
-              SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
+              SizedBox(width: 6),
+              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
             ],
           ),
         ),
@@ -229,8 +206,12 @@ class _HeroIllustration extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
-        final s = (w / 320 < h / 255 ? w / 320 : h / 255).clamp(0.52, 1.0);
-        final ground = 10.0 * s;
+        final s = (w / 320 < h / 255 ? w / 320 : h / 255).clamp(0.3, 1.0);
+        final verticalOffset = ((h - 238.0 * s) / 2).clamp(
+          0.0,
+          double.infinity,
+        );
+        final ground = verticalOffset + 10.0 * s;
         final doctorH = 224.0 * s;
         final doctorW = doctorH * (700 / 900);
         final patientH = doctorH / 1.5;
@@ -243,7 +224,7 @@ class _HeroIllustration extends StatelessWidget {
           children: [
             Positioned(
               right: 20 * s,
-              bottom: 20 * s,
+              bottom: verticalOffset + 20 * s,
               child: Container(
                 width: halo,
                 height: halo,
@@ -280,7 +261,9 @@ class _HeroIllustration extends StatelessWidget {
                 width: 258 * s,
                 height: 30 * s,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.elliptical(258 * s, 30 * s)),
+                  borderRadius: BorderRadius.all(
+                    Radius.elliptical(258 * s, 30 * s),
+                  ),
                   gradient: RadialGradient(
                     colors: [
                       _darkGreen.withValues(alpha: 0.14),
@@ -299,7 +282,9 @@ class _HeroIllustration extends StatelessWidget {
                 width: 92 * s,
                 height: 14 * s,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.elliptical(92 * s, 14 * s)),
+                  borderRadius: BorderRadius.all(
+                    Radius.elliptical(92 * s, 14 * s),
+                  ),
                   gradient: RadialGradient(
                     colors: [
                       _darkGreen.withValues(alpha: 0.10),
