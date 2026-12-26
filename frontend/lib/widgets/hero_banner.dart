@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -35,6 +37,8 @@ class HeroBanner extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.hardEdge,
           children: [
             const Positioned.fill(
               child: DecoratedBox(
@@ -48,40 +52,40 @@ class HeroBanner extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: -46,
-              right: -18,
+              top: -42,
+              right: -20,
               child: Container(
-                width: 132,
-                height: 132,
+                width: 120,
+                height: 120,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primaryMint.withValues(alpha: 0.24),
+                  color: AppColors.primaryMint.withValues(alpha: 0.20),
                 ),
               ),
             ),
             Positioned(
-              bottom: -58,
-              left: -28,
+              bottom: -52,
+              left: -24,
               child: Container(
-                width: 132,
-                height: 132,
+                width: 116,
+                height: 116,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _softMint.withValues(alpha: 0.95),
+                  color: _softMint.withValues(alpha: 0.90),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+              padding: const EdgeInsets.fromLTRB(22, 20, 14, 20),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 300;
+                  final compact = constraints.maxWidth < 270;
                   final headingSize = compact ? 22.0 : 23.0;
-                  final illustrationWidth = (constraints.maxWidth * 0.4).clamp(
+                  final illustrationWidth = (constraints.maxWidth * 0.44).clamp(
                     108.0,
-                    140.0,
+                    128.0,
                   );
-                  final illustrationHeight = illustrationWidth * 1.12;
+                  final illustrationHeight = illustrationWidth * (224 / 176);
                   final textBlock = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -123,7 +127,7 @@ class HeroBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(child: textBlock),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       SizedBox(
                         width: illustrationWidth,
                         height: illustrationHeight,
@@ -155,7 +159,7 @@ class _BookNowButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
             color: AppColors.heroCta,
             borderRadius: BorderRadius.circular(999),
@@ -197,134 +201,117 @@ class _BookNowButton extends StatelessWidget {
 class _HeroIllustration extends StatelessWidget {
   const _HeroIllustration();
 
-  static const _darkGreen = Color(0xFF087A58);
-  static const _softMint = Color(0xFFEAF6F0);
+  // Visible content bounds of the supplied medical illustrations.
+  static const _doctorAspect = 1106 / 1422;
+  static const _doctorLeftTrim = 0.186;
+  static const _doctorRightEdge = 0.791;
+  static const _patientAspect = 1639 / 2047;
+  static const _patientLeftTrim = 0.172;
+
+  // Reference composition (logical px) used as the contain-fit canvas.
+  static const _canvasWidth = 176.0;
+  static const _canvasHeight = 224.0;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final s = (w / 320 < h / 255 ? w / 320 : h / 255).clamp(0.3, 1.0);
-        final verticalOffset = ((h - 238.0 * s) / 2).clamp(
-          0.0,
-          double.infinity,
+        final s = math.min(
+          constraints.maxWidth / _canvasWidth,
+          constraints.maxHeight / _canvasHeight,
         );
-        final ground = verticalOffset + 10.0 * s;
-        final doctorH = 224.0 * s;
-        final doctorW = doctorH * (700 / 900);
-        final patientH = doctorH / 1.5;
-        final patientW = patientH * 0.8;
-        final halo = 232.0 * s;
+        final doctorHeight = _canvasHeight * s;
+        final doctorWidth = doctorHeight * _doctorAspect;
+        final patientHeight = doctorHeight * (2 / 3);
+        final patientWidth = patientHeight * _patientAspect;
 
-        return Stack(
-          clipBehavior: Clip.none,
+        final doctorVisibleRight =
+            -_doctorLeftTrim * doctorWidth + _doctorRightEdge * doctorWidth;
+        final patientLeft =
+            doctorVisibleRight - 8 * s - _patientLeftTrim * patientWidth;
+
+        return Align(
           alignment: Alignment.bottomRight,
-          children: [
-            Positioned(
-              right: 20 * s,
-              bottom: verticalOffset + 20 * s,
-              child: Container(
-                width: halo,
-                height: halo,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFD9F1E8).withValues(alpha: 0.95),
-                      _softMint.withValues(alpha: 0.62),
-                      _softMint.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0.0, 0.60, 1.0],
+          child: SizedBox(
+            width: _canvasWidth * s,
+            height: _canvasHeight * s,
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 4 * s,
+                  top: 6 * s,
+                  child: Container(
+                    width: 168 * s,
+                    height: 168 * s,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFFD9F1E8).withValues(alpha: 0.55),
+                          const Color(0xFFEAF6F0).withValues(alpha: 0.18),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.62, 1.0],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 46 * s,
-              bottom: 40 * s,
-              child: Container(
-                width: 172 * s,
-                height: 172 * s,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.28),
-                  border: Border.all(color: const Color(0xFFDCEDEA), width: 1),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 16 * s,
-              bottom: ground - 3 * s,
-              child: Container(
-                width: 258 * s,
-                height: 30 * s,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(
-                    Radius.elliptical(258 * s, 30 * s),
-                  ),
-                  gradient: RadialGradient(
-                    colors: [
-                      _darkGreen.withValues(alpha: 0.14),
-                      _darkGreen.withValues(alpha: 0.05),
-                      _darkGreen.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0.0, 0.55, 1.0],
+                Positioned(
+                  left: 46 * s,
+                  bottom: 0,
+                  child: Container(
+                    width: 104 * s,
+                    height: 16 * s,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.all(
+                        Radius.elliptical(104 * s, 16 * s),
+                      ),
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF087A58).withValues(alpha: 0.10),
+                          const Color(0xFF087A58).withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 112 * s,
-              bottom: ground - 2 * s,
-              child: Container(
-                width: 92 * s,
-                height: 14 * s,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(
-                    Radius.elliptical(92 * s, 14 * s),
-                  ),
-                  gradient: RadialGradient(
-                    colors: [
-                      _darkGreen.withValues(alpha: 0.10),
-                      _darkGreen.withValues(alpha: 0.0),
-                    ],
+                Positioned(
+                  left: -_doctorLeftTrim * doctorWidth,
+                  bottom: 0,
+                  child: SizedBox(
+                    width: doctorWidth,
+                    height: doctorHeight,
+                    child: Image.asset(
+                      'assets/images/hero/doctor.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomRight,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 10 * s,
-              bottom: ground,
-              child: SizedBox(
-                width: patientW,
-                height: patientH,
-                child: Image.asset(
-                  'assets/images/hero/patient.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+                Positioned(
+                  left: patientLeft,
+                  bottom: 0,
+                  child: SizedBox(
+                    width: patientWidth,
+                    height: patientHeight,
+                    child: Image.asset(
+                      'assets/images/hero/patient.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomRight,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-            Positioned(
-              right: 86 * s,
-              bottom: ground,
-              child: SizedBox(
-                width: doctorW,
-                height: doctorH,
-                child: Image.asset(
-                  'assets/images/hero/doctor.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );
