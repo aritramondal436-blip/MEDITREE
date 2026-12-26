@@ -7,7 +7,6 @@ import 'package:emergency_app/screens/main_shell.dart';
 import 'package:emergency_app/widgets/app_bottom_nav.dart';
 import 'package:emergency_app/widgets/benefits_strip.dart';
 import 'package:emergency_app/widgets/home_header.dart';
-import 'package:emergency_app/widgets/nearby_care_map.dart';
 
 void main() {
   const phoneSmall = Size(360, 640);

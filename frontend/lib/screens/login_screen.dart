@@ -87,24 +87,28 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted || _isSubmitting) return;
 
     setState(() => _isSubmitting = true);
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: identifier,
         password: password,
       );
-      final state = AppScope.of(context);
       try {
         await state.loadAll();
       } catch (_) {
         // loadAll reports errors via AppState.errorMessage; don't block sign-in.
       }
       if (!mounted) return;
-      _showMessage('Signed in successfully.');
-      Navigator.of(context).pushReplacement(premiumRoute(const MainShell()));
+      messenger.showSnackBar(const SnackBar(content: Text('Signed in successfully.')));
+      navigator.pushReplacement(premiumRoute(const MainShell()));
     } on FirebaseAuthException catch (e) {
-      _showMessage(_friendlyAuthError(e));
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(_friendlyAuthError(e))));
     } catch (_) {
-      _showMessage('Unable to sign in. Please try again.');
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(content: Text('Unable to sign in. Please try again.')));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }

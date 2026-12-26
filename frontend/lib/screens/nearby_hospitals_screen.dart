@@ -11,18 +11,13 @@ class NearbyHospitalsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Nearby Hospitals'),
+        title: const Text('Nearby Care'),
       ),
       body: const SafeArea(
         child: SingleChildScrollView(
           physics: BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(20, 10, 20, 24),
-          child: NearbyCareMapSection(
-            initiallyExpanded: true,
-            showViewAllButton: false,
-            title: 'Hospitals near you',
-            subtitle: 'Real-time hospital locations based on your GPS',
-          ),
+          child: NearbyCareMapSection(),
         ),
       ),
     );

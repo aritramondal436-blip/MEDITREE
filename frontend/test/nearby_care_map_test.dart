@@ -1,210 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart';
-import 'package:http/testing.dart';
 
 import 'package:emergency_app/core/app_theme.dart';
-import 'package:emergency_app/services/osm_facility_service.dart';
 import 'package:emergency_app/widgets/nearby_care_map.dart';
-
-Position _position(double lat, double lon) => Position(
-      latitude: lat,
-      longitude: lon,
-      timestamp: DateTime(2026, 1, 1),
-      accuracy: 5,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
 
 Widget _wrap(Widget child) {
   return MaterialApp(
     theme: AppTheme.light,
     home: Scaffold(
-      body: SingleChildScrollView(child: child),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: child,
+      ),
     ),
   );
 }
 
+Finder _inkWellForKey(Key key) {
+  return find.descendant(of: find.byKey(key), matching: find.byType(InkWell));
+}
+
 void main() {
-  testWidgets('loads nearby hospitals, shows nearest first and details', (tester) async {
-    final client = MockClient((request) async {
-      return Response('''{
-        "elements":[
-          {"type":"node","id":2,"lat":22.5900,"lon":88.3900,"tags":{"name":"Far Care Hospital","amenity":"hospital","addr:street":"Lake Road","addr:city":"Kolkata","phone":"+91 99999 00000"}},
-          {"type":"node","id":1,"lat":22.5728,"lon":88.3640,"tags":{"name":"Nearest City Hospital","amenity":"hospital","addr:housenumber":"10","addr:street":"Park Street","addr:city":"Kolkata","contact:phone":"+91 88888 11111"}}
-        ]
-      }''', 200);
-    });
-
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async => _position(22.5726, 88.3639),
-          initiallyExpanded: true,
-          showViewAllButton: false,
-        ),
-      ),
-    );
+  testWidgets('renders nearby care categories and partner hospitals', (tester) async {
+    await tester.pumpWidget(_wrap(const NearbyCareMapSection()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nearest City Hospital'), findsWidgets);
-    expect(find.text('Far Care Hospital'), findsWidgets);
-    expect(find.byKey(const Key('nearby-hospital-count')), findsOneWidget);
-    expect(find.textContaining('2 hospitals found nearby'), findsOneWidget);
-    expect(find.byKey(const Key('nearest-badge-node-1')), findsOneWidget);
-    expect(find.byKey(const Key('selected-hospital-card')), findsOneWidget);
-    expect(find.textContaining('Park Street'), findsWidgets);
-    expect(find.text('+918888811111'), findsOneWidget);
-    expect(find.byKey(const Key('navigate-hospital-button')), findsOneWidget);
+    expect(find.text('Find Nearby Care'), findsOneWidget);
+    expect(find.text('Open trusted care around you in Google Maps'), findsOneWidget);
+    expect(find.byKey(const Key('nearby-care-hospitals')), findsOneWidget);
+    expect(find.byKey(const Key('nearby-care-clinics')), findsOneWidget);
+    expect(find.byKey(const Key('nearby-care-pharmacies')), findsOneWidget);
+    expect(find.byKey(const Key('nearby-care-diagnostics')), findsOneWidget);
+    expect(find.text('Nearby Hospitals'), findsOneWidget);
+    expect(find.text('Nearby Clinics'), findsOneWidget);
+    expect(find.text('Nearby Pharmacies'), findsOneWidget);
+    expect(find.text('Nearby Diagnostics'), findsOneWidget);
 
-    // Tap the far hospital and verify selection updates.
-    await tester.tap(find.text('Far Care Hospital').first);
-    await tester.pumpAndSettle();
-    expect(find.text('+919999900000'), findsOneWidget);
+    expect(find.text('Partner Hospitals'), findsOneWidget);
+    expect(find.text('Tata Medical Center'), findsOneWidget);
+    expect(find.text(
+      '14, MAR(E-W), DH Block (Newtown), Action Area I, New Town, Kolkata 700160',
+    ), findsOneWidget);
+    expect(find.text('033 6605 7000'), findsOneWidget);
+
+    expect(find.text('Ohio Hospital & Medical Centre'), findsOneWidget);
+    expect(find.text(
+      'Service Road, Plot No. DG-6, Street Number 358, New Town, Kolkata 700156',
+    ), findsOneWidget);
+    expect(find.text('033 6602 6602'), findsOneWidget);
+
+    expect(find.text('Sankara Nethralaya Newtown'), findsOneWidget);
+    expect(find.text(
+      'Premises No: 25-3333, Plot No. DJ16, DJ Block (Newtown), Action Area 1D, New Town, Kolkata 700107',
+    ), findsOneWidget);
+    expect(find.text('033 6657 6000'), findsOneWidget);
+
+    expect(find.text('Open in Google Maps'), findsNWidgets(3));
+    expect(find.text('Address not available'), findsNothing);
+    expect(find.text('Phone not available'), findsNothing);
   });
 
-  testWidgets('shows empty state when no hospitals found', (tester) async {
-    final client = MockClient((_) async => Response('{"elements":[]}', 200));
-
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async => _position(22.5726, 88.3639),
-          showViewAllButton: false,
-        ),
-      ),
-    );
+  testWidgets('category cards, map actions, and phone actions are tappable', (tester) async {
+    await tester.pumpWidget(_wrap(const NearbyCareMapSection()));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('nearby-places-message')), findsOneWidget);
-    expect(find.textContaining('No hospitals found'), findsOneWidget);
-  });
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('nearby-care-hospitals'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('nearby-care-clinics'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('nearby-care-pharmacies'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('nearby-care-diagnostics'))).onTap, isNotNull);
 
-  testWidgets('shows permission denied message and enable action', (tester) async {
-    final client = MockClient((_) async => Response('{"elements":[]}', 200));
+    expect(tester.widget<FilledButton>(find.byKey(const Key('open-maps-Tata Medical Center'))).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('open-maps-Ohio Hospital & Medical Centre'))).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('open-maps-Sankara Nethralaya Newtown'))).onPressed, isNotNull);
 
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async => throw PermissionDeniedException('denied'),
-          showViewAllButton: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Could not get your current location'), findsOneWidget);
-    expect(find.byKey(const Key('enable-location-button')), findsOneWidget);
-  });
-
-  testWidgets('uses fallback location and queries Overpass when geolocation fails', (tester) async {
-    final queries = <String>[];
-    final client = MockClient((request) async {
-      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
-      return Response(
-        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"Fallback Hospital","amenity":"hospital"}}]}',
-        200,
-      );
-    });
-
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async => throw Exception('TimeoutException'),
-          allowFallback: true,
-          showViewAllButton: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(queries, hasLength(1));
-    expect(queries.single, contains('around:5000,22.572600,88.363900'));
-    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
-    expect(find.text('Fallback Hospital'), findsWidgets);
-    expect(find.byKey(const Key('fallback-location-button')), findsOneWidget);
-    expect(find.text('Search this area'), findsOneWidget);
-  });
-
-  testWidgets('Allow location access re-requests position and fetches places', (tester) async {
-    var attempts = 0;
-    final queries = <String>[];
-    final client = MockClient((request) async {
-      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
-      return Response(
-        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"City Hospital","amenity":"hospital"}}]}',
-        200,
-      );
-    });
-
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async {
-            attempts++;
-            if (attempts == 1) throw Exception('denied');
-            return _position(22.5726, 88.3639);
-          },
-          showViewAllButton: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(attempts, 1);
-    expect(queries, isEmpty);
-    expect(find.byKey(const Key('enable-location-button')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('enable-location-button')));
-    await tester.pumpAndSettle();
-
-    expect(attempts, 2);
-    expect(queries, hasLength(1));
-    expect(queries.single, contains('around:5000,22.572600,88.363900'));
-    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
-    expect(find.byKey(const Key('fallback-location-button')), findsNothing);
-  });
-
-  testWidgets('category chip updates Overpass query and list', (tester) async {
-    final queries = <String>[];
-    final client = MockClient((request) async {
-      queries.add(Uri.splitQueryString(request.body)['data'] ?? '');
-      return Response(
-        '{"elements":[{"type":"node","id":1,"lat":22.5730,"lon":88.3640,"tags":{"name":"City Pharmacy","amenity":"pharmacy"}}]}',
-        200,
-      );
-    });
-
-    await tester.pumpWidget(
-      _wrap(
-        NearbyCareMapSection(
-          facilityService: OsmFacilityService(client: client),
-          positionProvider: () async => _position(22.5726, 88.3639),
-          showViewAllButton: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(queries.single, contains('amenity"="hospital'));
-
-    await tester.tap(find.text('Pharmacies'));
-    await tester.pumpAndSettle();
-
-    expect(queries, hasLength(2));
-    expect(queries.last, contains('amenity"="pharmacy'));
-    expect(queries.last, contains('amenity"="hospital'));
-    expect(find.text('City Pharmacy'), findsWidgets);
-    expect(find.textContaining('1 hospital found nearby'), findsOneWidget);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('partner-phone-Tata Medical Center'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('partner-phone-Ohio Hospital & Medical Centre'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(_inkWellForKey(const Key('partner-phone-Sankara Nethralaya Newtown'))).onTap, isNotNull);
   });
 }
