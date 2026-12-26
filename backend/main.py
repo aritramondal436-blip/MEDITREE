@@ -4,6 +4,8 @@ from typing import Literal, Optional
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from google import genai
+from google.genai import types
 
 DEMO = os.getenv("DEMO_MODE") == "1"   # no Firebase, data kept in memory
 if not DEMO:
@@ -125,3 +127,31 @@ def notifications(uid=Depends(user_id)):
 @app.patch("/notifications/{doc_id}/read")
 def mark_read(doc_id: str, uid=Depends(user_id)):
     return save(uid, "notifications", {**one(uid, "notifications", doc_id), "read": True}, doc_id)
+
+class ChatRequest(BaseModel):
+    message: str
+
+@app.post("/chat")
+def emergency_chat(req: ChatRequest, uid=Depends(user_id)):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(500, "AI service not configured")
+    client = genai.Client(api_key=api_key)
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=req.message,
+            config=types.GenerateContentConfig(
+                system_instruction=(
+                    "You are MEDI-TREE's 24x7 emergency first-aid assistant. "
+                    "Give calm, concise, step-by-step first-aid guidance in plain language. "
+                    "If symptoms sound life-threatening (chest pain, heavy bleeding, "
+                    "trouble breathing, stroke signs, unconsciousness), immediately tell "
+                    "the user to call 108/112 or book an ambulance. Never prescribe "
+                    "medication or claim to diagnose conditions."
+                ),
+            ),
+        )
+        return {"reply": response.text}
+    except Exception as e:
+        raise HTTPException(500, f"AI error: {str(e)}")
