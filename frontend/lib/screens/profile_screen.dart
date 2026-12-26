@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_models.dart';
@@ -6,9 +7,39 @@ import '../core/app_theme.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/gradient_button.dart';
 import 'edit_profile_screen.dart';
+import 'login_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _isSigningOut = false;
+
+  Future<void> _logout(BuildContext context) async {
+    if (_isSigningOut) return;
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    setState(() => _isSigningOut = true);
+    try {
+      await FirebaseAuth.instance.signOut();
+      state.clear();
+      navigator.pushAndRemoveUntil(
+        premiumRoute(const LoginScreen()),
+        (route) => false,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to sign out. Please try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSigningOut = false);
+    }
+  }
 
   void _openEdit(BuildContext context) {
     Navigator.of(context).push(premiumRoute(const EditProfileScreen()));
@@ -439,6 +470,38 @@ class ProfileScreen extends StatelessWidget {
                 label: 'Edit profile',
                 icon: Icons.edit_rounded,
                 onPressed: () => _openEdit(context),
+              ),
+              const SizedBox(height: 12),
+              Material(
+                key: const Key('logout-button'),
+                color: AppColors.danger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  onTap: _isSigningOut ? null : () => _logout(context),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.logout_rounded,
+                          color: AppColors.danger,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 9),
+                        Text(
+                          _isSigningOut ? 'Signing out...' : 'Logout',
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               const Center(

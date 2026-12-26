@@ -58,6 +58,21 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void clear() {
+    _user = _anonymousUser;
+    _appointments.clear();
+    _reports.clear();
+    _notifications.clear();
+    _medicineOrders.clear();
+    _ambulanceRequests.clear();
+    notificationsEnabled = true;
+    biometricEnabled = false;
+    isLoading = false;
+    hasLoadedOnce = false;
+    errorMessage = null;
+    notifyListeners();
+  }
+
   void clearError() {
     if (errorMessage == null) return;
     errorMessage = null;
