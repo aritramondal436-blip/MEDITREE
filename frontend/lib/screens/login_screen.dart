@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/app_state.dart';
 import '../core/app_theme.dart';
 import '../core/auth_preferences.dart';
+import '../models/marketplace_models.dart';
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../state/marketplace_controller.dart';
 import '../widgets/auth/auth_background.dart';
 import '../widgets/auth/auth_card.dart';
@@ -17,17 +20,29 @@ import '../widgets/auth/auth_social_buttons.dart';
 import '../widgets/auth/auth_primary_button.dart';
 import '../widgets/auth/auth_text_field.dart';
 import '../widgets/auth/meditree_logo.dart';
+import 'admin/admin_panel_shell.dart';
 import 'forgot_password_screen.dart';
+import 'main_shell.dart';
+import 'provider/provider_portal_shell.dart';
 import 'sign_up_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.signIn});
+  const LoginScreen({
+    super.key,
+    this.signIn,
+    this.googleSignIn,
+    this.fetchMe,
+    this.signOutAll,
+  });
 
   final Future<void> Function({
     required String email,
     required String password,
   })?
   signIn;
+  final Future<UserCredential?> Function()? googleSignIn;
+  final Future<Map<String, dynamic>> Function(String bearerToken)? fetchMe;
+  final Future<void> Function()? signOutAll;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -45,6 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _rememberMe = false;
   bool _isSubmitting = false;
+  bool _isGoogleSubmitting = false;
   String? _identifierError;
   String? _passwordError;
 
@@ -178,8 +194,145 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleGoogleSignInDemo() {
-    _showMessage('Google authentication is not configured yet — demo mode');
+  Future<void> _signOutAfterFailure() async {
+    try {
+      if (widget.signOutAll != null) {
+        await widget.signOutAll!();
+      } else {
+        await AuthService.signOutAll();
+      }
+    } catch (_) {
+      // Best-effort cleanup so the user isn't stuck half-signed-in.
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    if (_isSubmitting || _isGoogleSubmitting) return;
+    final marketplace = MarketplaceScope.maybeOf(context);
+    setState(() => _isGoogleSubmitting = true);
+    marketplace?.clearAuthError();
+    marketplace?.setVerifyingLogin(true);
+    var signedInWithFirebase = false;
+    var verifiedAndReadyToRoute = false;
+    try {
+      final credential = widget.googleSignIn != null
+          ? await widget.googleSignIn!()
+          : await AuthService.signInWithGoogle();
+      if (credential == null) {
+        // User canceled the Google popup/chooser; return quietly.
+        return;
+      }
+
+      User? user = credential.user;
+      if (user == null) {
+        try {
+          user = FirebaseAuth.instance.currentUser;
+        } catch (_) {
+          user = null;
+        }
+      }
+      if (user == null) {
+        throw const ApiException('Unable to complete Google sign-in.');
+      }
+      signedInWithFirebase = true;
+
+      final freshToken = await user.getIdToken(true);
+      if (freshToken == null || freshToken.isEmpty) {
+        throw const ApiException(
+          'Could not retrieve authentication token. Please try again.',
+          statusCode: 401,
+        );
+      }
+
+      // Verify account status & role via GET /api/me (60s timeout) BEFORE navigating away.
+      final meData = widget.fetchMe != null
+          ? await widget.fetchMe!(freshToken)
+          : await ApiService.getMe(bearerToken: freshToken);
+      final meProfile = MeProfile.fromJson(meData);
+
+      if (!mounted) return;
+      marketplace?.applyResolvedMe(meProfile, uid: user.uid);
+
+      await AuthPreferences.save(
+        rememberMe: _rememberMe,
+        email: _rememberMe ? (user.email ?? meProfile.email) : null,
+      );
+      await AuthPreferences.saveRole(
+        role: meProfile.role.value,
+        providerType: meProfile.providerType?.apiValue,
+      );
+      if (!mounted) return;
+
+      final state = AppScope.maybeOf(context);
+      if (state != null) {
+        try {
+          await state.loadAll();
+        } catch (_) {
+          // loadAll reports errors via AppState.errorMessage; don't block sign-in.
+        }
+      }
+      if (!mounted) return;
+
+      verifiedAndReadyToRoute = true;
+      _showMessage('Signed in successfully.');
+
+      // Inside HealthcareApp, AppGate routes via marketplace.applyResolvedMe once
+      // setVerifyingLogin(false) runs in finally. If LoginScreen is mounted directly
+      // without MarketplaceScope, navigate strictly from /api/me here.
+      if (marketplace == null) {
+        final destination = switch (meProfile.role) {
+          UserRole.admin => const AdminPanelShell(),
+          UserRole.provider => const ProviderPortalShell(),
+          UserRole.patient => const MainShell(),
+        };
+        Navigator.of(context).pushAndRemoveUntil(
+          premiumRoute(destination),
+          (route) => false,
+        );
+      }
+    } on ApiException catch (e) {
+      if (signedInWithFirebase) {
+        await _signOutAfterFailure();
+        if (e.statusCode == 401 || e.statusCode == 403) {
+          marketplace?.setAuthError(e.message);
+        }
+      }
+      _showMessage(e.message);
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return;
+      }
+      if (e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          e.code == GoogleSignInExceptionCode.providerConfigurationError) {
+        _showMessage(
+          'Google Sign-In is not configured for this build yet. Add the Android SHA-1 and Web OAuth client in Firebase Console and update google-services.json.',
+        );
+      } else {
+        final description = e.description?.trim() ?? '';
+        _showMessage(
+          description.isNotEmpty
+              ? description
+              : 'Google sign-in failed. Please try again.',
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (signedInWithFirebase) {
+        await _signOutAfterFailure();
+      }
+      _showMessage(_friendlyAuthError(e));
+    } catch (_) {
+      if (signedInWithFirebase && !verifiedAndReadyToRoute) {
+        await _signOutAfterFailure();
+      }
+      _showMessage('Unable to sign in with Google. Please try again.');
+    } finally {
+      marketplace?.setVerifyingLogin(false);
+      if (mounted) setState(() => _isGoogleSubmitting = false);
+    }
+  }
+
+  void _handleUnsupportedSocialSignIn(String provider) {
+    _showMessage('$provider sign-in is not available yet.');
   }
 
   void _openForgotPassword() {
@@ -360,7 +513,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: _isSubmitting
                                   ? 'Signing in...'
                                   : 'Login →',
-                              onPressed: _isSubmitting ? null : () => _submit(),
+                              onPressed: (_isSubmitting || _isGoogleSubmitting)
+                                  ? null
+                                  : () => _submit(),
                             ),
                             const SizedBox(height: 12),
                             const Text(
@@ -379,9 +534,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       const AuthDivider(label: 'or sign in with'),
                       const SizedBox(height: 16),
                       AuthSocialButtons(
-                        onGoogle: _handleGoogleSignInDemo,
-                        onApple: _handleGoogleSignInDemo,
-                        onFaceId: _handleGoogleSignInDemo,
+                        onGoogle: _handleGoogleSignIn,
+                        onApple: () => _handleUnsupportedSocialSignIn('Apple'),
+                        onFaceId: () => _handleUnsupportedSocialSignIn('Face ID'),
+                        isGoogleLoading: _isGoogleSubmitting,
+                        enabled: !_isSubmitting,
                       ),
                       const SizedBox(height: 20),
                       Wrap(

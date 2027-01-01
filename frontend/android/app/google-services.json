@@ -12,7 +12,20 @@
           "package_name": "com.healthcare.emergency_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "237402989993-tg1jiel5l19453d1ucdk2losq830m6sc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.healthcare.emergency_app",
+            "certificate_hash": "5ab5f3eb633e22d1ef45b28704e86cc8ab901ee2"
+          }
+        },
+        {
+          "client_id": "237402989993-n8ssi2pc18h61srudoamu2joinrnbun9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBfUp6aQ3P4oRO31qVsy2FNFP_NLhshgoo"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "237402989993-n8ssi2pc18h61srudoamu2joinrnbun9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "237402989993-jr2cfa4o671t1g3reuoj5nduvs3h8i2k.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.healthcare.emergencyApp"
+              }
+            }
+          ]
         }
       }
     }

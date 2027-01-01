@@ -16,6 +16,7 @@ import 'screens/main_shell.dart';
 import 'screens/provider/provider_portal_shell.dart';
 import 'screens/splash_screen.dart';
 import 'services/api_service.dart';
+import 'services/auth_service.dart';
 import 'state/marketplace_controller.dart';
 import 'widgets/home_background.dart';
 
@@ -99,6 +100,7 @@ class _HealthcareAppState extends State<HealthcareApp> {
   }
 
   void _onMarketplaceChanged() {
+    if (_marketplace.isVerifyingLogin) return;
     final blockedMessage = _marketplace.authErrorMessage;
     if (blockedMessage != null &&
         !_forcingSignOut &&
@@ -121,7 +123,7 @@ class _HealthcareAppState extends State<HealthcareApp> {
       if (widget.signOut != null) {
         await widget.signOut!();
       } else {
-        await FirebaseAuth.instance.signOut();
+        await AuthService.signOutAll();
       }
     } catch (_) {
       // Keep redirecting to LoginScreen even if signOut fails.
@@ -152,7 +154,7 @@ class _HealthcareAppState extends State<HealthcareApp> {
         if (widget.signOut != null) {
           await widget.signOut!();
         } else {
-          await FirebaseAuth.instance.signOut();
+          await AuthService.signOutAll();
         }
         await AuthPreferences.clearSession();
         _latestUser = null;
@@ -295,10 +297,14 @@ class _AppGateContent extends StatelessWidget {
       initialData: initialUser,
       builder: (context, snapshot) {
         final user = snapshot.data;
-        if (user == null || blockedAccountRedirect) {
+        if (user == null ||
+            blockedAccountRedirect ||
+            controller.isVerifyingLogin) {
           return const LoginScreen();
         }
-        if (resolvedStartupUid == user.uid && !controller.isResolvingRole) {
+        if ((resolvedStartupUid == user.uid ||
+                controller.hasResolvedUser(user.uid)) &&
+            !controller.isResolvingRole) {
           return _workspaceShellFor(controller);
         }
         return RoleGate(
@@ -382,7 +388,7 @@ class _RoleGateState extends State<RoleGate> {
         } else {
           await AuthPreferences.clearSession();
           try {
-            await FirebaseAuth.instance.signOut();
+            await AuthService.signOutAll();
           } catch (_) {}
         }
         return;

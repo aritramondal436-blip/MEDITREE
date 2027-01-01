@@ -1,9 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/auth_preferences.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../state/marketplace_controller.dart';
 import '../../widgets/workspace_switcher.dart';
 import 'admin_audit_log_screen.dart';
@@ -44,7 +44,7 @@ class _AdminPanelShellState extends State<AdminPanelShell> {
     try {
       await AuthPreferences.clearSession();
       await marketplace.clearSession();
-      await FirebaseAuth.instance.signOut();
+      await AuthService.signOutAll();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

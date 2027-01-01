@@ -9,6 +9,7 @@ import '../core/app_models.dart';
 import '../core/app_state.dart';
 import '../core/app_theme.dart';
 import '../core/auth_preferences.dart';
+import '../services/auth_service.dart';
 import '../state/marketplace_controller.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/gradient_button.dart';
@@ -43,7 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (widget.signOut != null) {
         await widget.signOut!();
       } else {
-        await FirebaseAuth.instance.signOut();
+        await AuthService.signOutAll();
       }
       if (!context.mounted) return;
       state.clear();

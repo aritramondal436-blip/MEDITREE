@@ -1,9 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/auth_preferences.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../state/marketplace_controller.dart';
 import '../login_screen.dart';
 import 'provider_onboarding_screen.dart';
@@ -26,7 +26,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     try {
       await marketplace.clearSession();
       await AuthPreferences.clearSession();
-      await FirebaseAuth.instance.signOut();
+      await AuthService.signOutAll();
       if (!mounted) return;
       navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
     } finally {

@@ -27,9 +27,12 @@ class ApiService {
   static const int _maxAttempts = 2;
   static const Duration _retryDelay = Duration(milliseconds: 1500);
 
-  static Future<Map<String, String>> _authHeaders() async {
-    final user = FirebaseAuth.instance.currentUser;
-    final token = await user?.getIdToken();
+  static Future<Map<String, String>> _authHeaders({String? bearerToken}) async {
+    String? token = bearerToken;
+    if (token == null || token.isEmpty) {
+      final user = FirebaseAuth.instance.currentUser;
+      token = await user?.getIdToken();
+    }
     if (token == null || token.isEmpty) {
       throw const ApiException('You are not logged in. Please sign in again.',
           statusCode: 401);
@@ -44,9 +47,10 @@ class ApiService {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    String? bearerToken,
   }) async {
     final uri = Uri.parse('$baseUrl$path');
-    final headers = await _authHeaders();
+    final headers = await _authHeaders(bearerToken: bearerToken);
     late http.Response response;
 
     for (var attempt = 0; attempt < _maxAttempts; attempt++) {
@@ -105,8 +109,11 @@ class ApiService {
     throw ApiException(message, statusCode: response.statusCode);
   }
 
-  static Future<Map<String, dynamic>> _getMap(String path) async {
-    final data = await _send('GET', path);
+  static Future<Map<String, dynamic>> _getMap(
+    String path, {
+    String? bearerToken,
+  }) async {
+    final data = await _send('GET', path, bearerToken: bearerToken);
     if (data is Map<String, dynamic>) return data;
     throw const ApiException('Unexpected response from server.');
   }
@@ -332,7 +339,8 @@ class ApiService {
   }
 
   // Marketplace / role
-  static Future<Map<String, dynamic>> getMe() => _getMap('/api/me');
+  static Future<Map<String, dynamic>> getMe({String? bearerToken}) =>
+      _getMap('/api/me', bearerToken: bearerToken);
 
   static Future<Map<String, dynamic>?> getMyProviderProfile() async {
     try {

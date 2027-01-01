@@ -6,11 +6,15 @@ class AuthSocialButtons extends StatelessWidget {
     required this.onGoogle,
     this.onApple,
     this.onFaceId,
+    this.isGoogleLoading = false,
+    this.enabled = true,
   });
 
   final VoidCallback onGoogle;
   final VoidCallback? onApple;
   final VoidCallback? onFaceId;
+  final bool isGoogleLoading;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -18,27 +22,37 @@ class AuthSocialButtons extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _SocialButton(
+          key: const Key('google-sign-in-button'),
           tooltip: 'Continue with Google',
-          onTap: onGoogle,
-          child: Image.asset(
-            'assets/images/auth/google_g.png',
-            width: 22,
-            height: 22,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-            excludeFromSemantics: true,
-          ),
+          onTap: enabled && !isGoogleLoading ? onGoogle : null,
+          child: isGoogleLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFF0C8A6D),
+                  ),
+                )
+              : Image.asset(
+                  'assets/images/auth/google_g.png',
+                  width: 22,
+                  height: 22,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  excludeFromSemantics: true,
+                ),
         ),
         const SizedBox(width: 14),
         _SocialButton(
           tooltip: 'Continue with Apple',
-          onTap: onApple ?? onGoogle,
+          onTap: enabled && !isGoogleLoading ? (onApple ?? onGoogle) : null,
           child: const Icon(Icons.apple, color: Color(0xFF111827), size: 25),
         ),
         const SizedBox(width: 14),
         _SocialButton(
           tooltip: 'Continue with Face ID',
-          onTap: onFaceId ?? onGoogle,
+          onTap: enabled && !isGoogleLoading ? (onFaceId ?? onGoogle) : null,
           child: const SizedBox(
             width: 24,
             height: 24,
@@ -108,13 +122,14 @@ class _FaceScanPainter extends CustomPainter {
 
 class _SocialButton extends StatelessWidget {
   const _SocialButton({
+    super.key,
     required this.tooltip,
     required this.onTap,
     required this.child,
   });
 
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override

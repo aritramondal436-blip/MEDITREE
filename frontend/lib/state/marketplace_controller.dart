@@ -17,6 +17,7 @@ class MarketplaceController extends ChangeNotifier {
   AppWorkspace? _activeWorkspace;
   bool _isLoading = false;
   bool _isResolvingRole = false;
+  bool _verifyingLogin = false;
   String? _errorMessage;
   String? _authErrorMessage;
   String? _activeUid;
@@ -49,6 +50,8 @@ class MarketplaceController extends ChangeNotifier {
   ProviderProfile? get providerProfile => _providerProfile;
   bool get isLoading => _isLoading;
   bool get isResolvingRole => _isResolvingRole;
+  bool get isVerifyingLogin => _verifyingLogin;
+  bool hasResolvedUser(String uid) => _me != null && _activeUid == uid;
   String? get errorMessage => _errorMessage;
   String? get authErrorMessage => _authErrorMessage;
   List<ProviderProfile> get providers => List.unmodifiable(_providers);
@@ -73,6 +76,24 @@ class MarketplaceController extends ChangeNotifier {
 
   void _setLoading(bool value) {
     _isLoading = value;
+    notifyListeners();
+  }
+
+  void setVerifyingLogin(bool value) {
+    if (_verifyingLogin == value) return;
+    _verifyingLogin = value;
+    notifyListeners();
+  }
+
+  void applyResolvedMe(MeProfile me, {required String uid}) {
+    _sessionToken++;
+    _activeUid = uid;
+    _me = me;
+    _providerProfile = me.providerProfile;
+    _activeWorkspace = AppWorkspace.defaultForRole(me.role);
+    _authErrorMessage = null;
+    _errorMessage = null;
+    _isResolvingRole = false;
     notifyListeners();
   }
 
