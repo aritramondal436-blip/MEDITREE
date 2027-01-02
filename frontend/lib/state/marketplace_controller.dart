@@ -138,7 +138,14 @@ class MarketplaceController extends ChangeNotifier {
     String? uidOverride,
     Map<String, dynamic>? claimsOverride,
   }) async {
-    final current = user ?? FirebaseAuth.instance.currentUser;
+    User? current = user;
+    if (current == null && uidOverride == null) {
+      try {
+        current = FirebaseAuth.instance.currentUser;
+      } catch (_) {
+        current = null;
+      }
+    }
     final uid = uidOverride ?? current?.uid;
     final isSameUser = uid != null && uid == _activeUid;
     final token = ++_sessionToken;

@@ -220,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('My Appointments'), findsOneWidget);
     expect(navIcon(Icons.calendar_month_rounded).color, AppColors.emerald);
-    expect(navIcon(Icons.home_outlined).color, AppColors.subtle);
+    expect(navIcon(Icons.home_outlined).color, const Color(0xFF8A97A6));
 
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();

@@ -93,6 +93,8 @@ class NearbyCareMapSection extends StatelessWidget {
                     Text(
                       title,
                       key: const Key('nearby-care-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.ink,
                         fontSize: 15,
@@ -103,6 +105,8 @@ class NearbyCareMapSection extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 10.5,
@@ -113,30 +117,32 @@ class NearbyCareMapSection extends StatelessWidget {
                 ),
               ),
               if (onViewAll != null)
-                Flexible(
-                  flex: 0,
-                  child: TextButton(
-                    onPressed: onViewAll,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.emerald,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      minimumSize: const Size(0, 0),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 88),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: onViewAll,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.emerald,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: const Size(0, 0),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
                             'View All',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                           ),
-                        ),
-                        SizedBox(width: 2),
-                        Icon(Icons.arrow_forward_ios_rounded, size: 11),
-                      ],
+                          SizedBox(width: 2),
+                          Icon(Icons.arrow_forward_ios_rounded, size: 11),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -309,6 +315,8 @@ class _CareCategoryCard extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'Open in Maps',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.muted,
                         fontSize: 10.5,
