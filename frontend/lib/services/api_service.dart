@@ -249,6 +249,49 @@ class ApiService {
     return (data['reply'] ?? 'No response received.').toString();
   }
 
+  static Future<ChatSendResult> sendEmergencyChatSession(
+    String message, {
+    String? sessionId,
+  }) async {
+    final data = await _post('/api/chat/send', {
+      'message': message,
+      'sessionId': sessionId,
+    });
+    return ChatSendResult.fromJson(data, fallbackSessionId: sessionId);
+  }
+
+  static Future<List<ChatSessionSummary>> getChatSessions() async {
+    final data = await _send('GET', '/api/chat/sessions');
+    final rawList = data is List
+        ? data
+        : (data is Map && data['sessions'] is List
+              ? data['sessions'] as List
+              : null);
+    if (rawList == null) {
+      throw const ApiException('Unexpected response from server.');
+    }
+    return rawList
+        .whereType<Map>()
+        .map((e) => ChatSessionSummary.fromJson(Map<String, dynamic>.from(e)))
+        .where((s) => s.id.isNotEmpty)
+        .toList();
+  }
+
+  static Future<ChatSessionDetail> getChatSession(String sessionId) async {
+    final encodedId = Uri.encodeComponent(sessionId);
+    final data = await _getMap('/api/chat/sessions/$encodedId');
+    return ChatSessionDetail.fromJson(data, fallbackId: sessionId);
+  }
+
+  static Future<void> deleteChatSession(String sessionId) async {
+    final encodedId = Uri.encodeComponent(sessionId);
+    await deleteJson('/api/chat/sessions/$encodedId');
+  }
+
+  static Future<void> clearAllChatSessions() async {
+    await deleteJson('/api/chat/sessions');
+  }
+
   static Future<Map<String, dynamic>> analyzePrescription(
     String filePath,
     String medicineName,
@@ -581,4 +624,121 @@ class ApiService {
 
   static Future<Map<String, dynamic>> getOrderPrescriptionUrl(String orderId) =>
       _getMap('/api/orders/$orderId/prescription');
+}
+
+class ChatSendResult {
+  const ChatSendResult({
+    required this.sessionId,
+    required this.reply,
+  });
+
+  final String? sessionId;
+  final String reply;
+
+  factory ChatSendResult.fromJson(
+    Map<String, dynamic> json, {
+    String? fallbackSessionId,
+  }) {
+    final rawId = (json['sessionId'] ?? json['id'] ?? fallbackSessionId ?? '')
+        .toString()
+        .trim();
+    return ChatSendResult(
+      sessionId: rawId.isEmpty ? null : rawId,
+      reply: (json['reply'] ?? 'No response received.').toString(),
+    );
+  }
+}
+
+class ChatSessionSummary {
+  const ChatSessionSummary({
+    required this.id,
+    required this.title,
+    required this.lastMessage,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final String lastMessage;
+  final DateTime? updatedAt;
+
+  factory ChatSessionSummary.fromJson(Map<String, dynamic> json) {
+    final rawId = (json['id'] ?? json['sessionId'] ?? '').toString().trim();
+    final rawTitle = (json['title'] ?? '').toString().trim();
+    final rawPreview =
+        (json['lastMessage'] ?? json['preview'] ?? '').toString().trim();
+    final rawUpdated =
+        (json['updatedAt'] ?? json['createdAt'] ?? '').toString().trim();
+    return ChatSessionSummary(
+      id: rawId,
+      title: rawTitle.isEmpty ? 'Untitled conversation' : rawTitle,
+      lastMessage: rawPreview,
+      updatedAt: rawUpdated.isEmpty ? null : DateTime.tryParse(rawUpdated),
+    );
+  }
+}
+
+class ChatHistoryMessage {
+  const ChatHistoryMessage({
+    required this.role,
+    required this.text,
+    this.createdAt,
+  });
+
+  final String role;
+  final String text;
+  final DateTime? createdAt;
+
+  bool get isUser => role.toLowerCase() == 'user';
+
+  factory ChatHistoryMessage.fromJson(Map<String, dynamic> json) {
+    final rawRole = (json['role'] ?? 'assistant').toString().trim();
+    final rawText =
+        (json['content'] ?? json['text'] ?? json['message'] ?? '').toString();
+    final rawCreated = (json['createdAt'] ?? json['timestamp'] ?? '')
+        .toString()
+        .trim();
+    return ChatHistoryMessage(
+      role: rawRole,
+      text: rawText,
+      createdAt: rawCreated.isEmpty ? null : DateTime.tryParse(rawCreated),
+    );
+  }
+}
+
+class ChatSessionDetail {
+  const ChatSessionDetail({
+    required this.id,
+    required this.title,
+    required this.messages,
+  });
+
+  final String id;
+  final String title;
+  final List<ChatHistoryMessage> messages;
+
+  factory ChatSessionDetail.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackId = '',
+  }) {
+    final rawId =
+        (json['id'] ?? json['sessionId'] ?? fallbackId).toString().trim();
+    final rawTitle = (json['title'] ?? '').toString().trim();
+    final rawMessages = json['messages'];
+    final messages = rawMessages is List
+        ? rawMessages
+              .whereType<Map>()
+              .map(
+                (e) => ChatHistoryMessage.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
+              )
+              .toList()
+        : const <ChatHistoryMessage>[];
+    return ChatSessionDetail(
+      id: rawId,
+      title: rawTitle.isEmpty ? 'Untitled conversation' : rawTitle,
+      messages: messages,
+    );
+  }
 }

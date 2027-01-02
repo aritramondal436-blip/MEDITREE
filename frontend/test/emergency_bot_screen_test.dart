@@ -1,5 +1,6 @@
 import 'package:emergency_app/core/app_theme.dart';
 import 'package:emergency_app/screens/emergency_bot_screen.dart';
+import 'package:emergency_app/services/api_service.dart';
 import 'package:emergency_app/widgets/emergency_message_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +144,152 @@ If symptoms worsen, call **108** or visit an emergency hospital.
         (lv) => lv.scrollDirection == Axis.vertical,
       );
       expect(chatList.padding, const EdgeInsets.fromLTRB(16, 12, 16, 16));
+      expect(find.byIcon(Icons.add_comment_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.history_rounded), findsOneWidget);
     });
+
+    testWidgets('persists sessionId across sends and handles 429 cleanly', (
+      tester,
+    ) async {
+      final sentCalls = <({String message, String? sessionId})>[];
+      var callIndex = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: EmergencyBotScreen(
+            sendChat: (message, {sessionId}) async {
+              sentCalls.add((message: message, sessionId: sessionId));
+              callIndex++;
+              if (callIndex == 1) {
+                return const ChatSendResult(
+                  sessionId: 'sess-101',
+                  reply: '1. **Cool the burn:** Use cool running water.',
+                );
+              }
+              if (callIndex == 2) {
+                return const ChatSendResult(
+                  sessionId: 'sess-101',
+                  reply: 'Keep the area loosely covered.',
+                );
+              }
+              throw const ApiException(
+                'Too many requests. Please slow down.',
+                statusCode: 429,
+              );
+            },
+          ),
+        ),
+      );
+
+      // 1st message starts a new session (sessionId == null).
+      await tester.tap(find.text('Burn first aid'));
+      await tester.pumpAndSettle();
+      expect(sentCalls.last.sessionId, isNull);
+      expect(find.text('1'), findsOneWidget);
+
+      // 2nd message reuses the saved sessionId.
+      await tester.enterText(find.byType(TextField), 'What next?');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(sentCalls.last.sessionId, 'sess-101');
+      expect(find.text('Keep the area loosely covered.'), findsOneWidget);
+
+      // 3rd message returns 429 -> displays backend detail message.
+      await tester.enterText(find.byType(TextField), 'Again');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Too many requests. Please slow down.'),
+        findsOneWidget,
+      );
+
+      // New Chat resets sessionId back to null.
+      await tester.tap(find.byIcon(Icons.add_comment_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep the area loosely covered.'), findsNothing);
+    });
+
+    testWidgets(
+      'history sheet loads session, highlights active, deletes, and clears all',
+      (tester) async {
+        var sessions = <ChatSessionSummary>[
+          ChatSessionSummary(
+            id: 's1',
+            title: 'Burn care',
+            lastMessage: 'Cool under running water',
+            updatedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+          ),
+          ChatSessionSummary(
+            id: 's2',
+            title: 'Chest pain alert',
+            lastMessage: 'Call 108 immediately',
+            updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
+          ),
+        ];
+        final deletedIds = <String>[];
+        var clearedAll = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: EmergencyBotScreen(
+              fetchSessions: () async => List.of(sessions),
+              fetchSessionDetail: (id) async => ChatSessionDetail(
+                id: id,
+                title: 'Burn care',
+                messages: const [
+                  ChatHistoryMessage(role: 'user', text: 'I burned my hand'),
+                  ChatHistoryMessage(
+                    role: 'assistant',
+                    text: '1. **Rinse:** Cool water for 10 mins.',
+                  ),
+                ],
+              ),
+              deleteSession: (id) async {
+                deletedIds.add(id);
+                sessions = sessions.where((s) => s.id != id).toList();
+              },
+              clearAllSessions: () async {
+                clearedAll = true;
+                sessions = [];
+              },
+            ),
+          ),
+        );
+
+        // Open History sheet and tap first session.
+        await tester.tap(find.byIcon(Icons.history_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Chat History'), findsOneWidget);
+        expect(find.text('Burn care'), findsOneWidget);
+        expect(find.text('Cool under running water'), findsOneWidget);
+        expect(find.text('5m ago'), findsOneWidget);
+        expect(find.text('Chest pain alert'), findsOneWidget);
+
+        await tester.tap(find.text('Burn care'));
+        await tester.pumpAndSettle();
+        expect(find.text('I burned my hand'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+        expect(_collectPlainText(tester), contains('Rinse:'));
+
+        // Re-open History and delete the active session -> resets chat.
+        await tester.tap(find.byIcon(Icons.history_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+        expect(deletedIds, ['s1']);
+        expect(find.text('Burn care'), findsNothing);
+
+        // Clear all with confirmation dialog -> shows empty state.
+        await tester.tap(find.text('Clear all'));
+        await tester.pumpAndSettle();
+        expect(find.text('Clear all conversations?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Clear all'));
+        await tester.pumpAndSettle();
+        expect(clearedAll, isTrue);
+        expect(find.text('No past conversations yet'), findsOneWidget);
+      },
+    );
   });
 }
