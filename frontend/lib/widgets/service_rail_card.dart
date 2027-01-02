@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_models.dart';
 import '../core/app_theme.dart';
-import 'gradient_icon.dart';
+import 'service_icon_badge.dart';
 
 class ServiceRailCard extends StatelessWidget {
   const ServiceRailCard({
@@ -24,7 +24,10 @@ class ServiceRailCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Opacity(
         opacity: value,
-        child: Transform.translate(offset: Offset(0, 14 * (1 - value)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 14 * (1 - value)),
+          child: child,
+        ),
       ),
       child: SizedBox(
         width: 148,
@@ -48,11 +51,10 @@ class ServiceRailCard extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        GradientIcon(
-                          icon: service.icon,
-                          primary: service.primary,
-                          secondary: service.secondary,
+                        ServiceIconBadge(
+                          type: service.type,
                           size: 44,
+                          radius: 12,
                         ),
                         const Spacer(),
                         Icon(

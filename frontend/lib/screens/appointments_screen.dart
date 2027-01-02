@@ -836,6 +836,6 @@ List<Color> _serviceColors(ServiceType type) {
     case ServiceType.nurses:
       return const [Color(0xFF8B5CF6), Color(0xFFC4B5FD)];
     case ServiceType.tests:
-      return const [Color(0xFFF43F5E), Color(0xFFFB7185)];
+      return const [Color(0xFFFF8A00), Color(0xFFFFB13B)];
   }
 }

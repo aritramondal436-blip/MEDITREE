@@ -581,8 +581,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       const SizedBox(height: 16),
                       AuthSocialButtons(
                         onGoogle: _handleGoogleSignUp,
-                        onApple: _handleGoogleSignUp,
-                        onFaceId: _handleGoogleSignUp,
                       ),
                       const SizedBox(height: 18),
                       Wrap(

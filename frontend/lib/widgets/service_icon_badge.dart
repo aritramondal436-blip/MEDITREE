@@ -53,8 +53,8 @@ ServicePalette servicePaletteFor(ServiceType type) {
       return const ServicePalette(
         cardFill: Color(0xFFF4F1FF),
         cardBorder: Color(0xFFE0D8FF),
-        badgeStart: Color(0xFFA89DFF),
-        badgeEnd: Color(0xFF8878FF),
+        badgeStart: Color(0xFF7C42FF),
+        badgeEnd: Color(0xFF7030FC),
       );
     case ServiceType.tests:
       return const ServicePalette(
@@ -84,6 +84,38 @@ class ServiceIconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = servicePaletteFor(type);
+    final shadow = glow
+        ? [
+            BoxShadow(
+              color: palette.badgeEnd.withValues(alpha: 0.28),
+              blurRadius: size * 0.22,
+              offset: Offset(0, size * 0.08),
+            ),
+          ]
+        : null;
+
+    if (type == ServiceType.nurses) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: palette.badgeEnd,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: shadow,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Image.asset(
+            'assets/images/services/nurse_logo.png',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      );
+    }
+
     final glyphSize = size * 0.78;
 
     return Container(
@@ -96,15 +128,7 @@ class ServiceIconBadge extends StatelessWidget {
           colors: [palette.badgeStart, palette.badgeEnd],
         ),
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: glow
-            ? [
-                BoxShadow(
-                  color: palette.badgeEnd.withValues(alpha: 0.28),
-                  blurRadius: size * 0.22,
-                  offset: Offset(0, size * 0.08),
-                ),
-              ]
-            : null,
+        boxShadow: shadow,
       ),
       child: Center(
         child: SizedBox(

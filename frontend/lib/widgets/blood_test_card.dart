@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
-import 'gradient_icon.dart';
+import '../core/app_models.dart';
+import 'service_icon_badge.dart';
 
 class BloodTestCard extends StatelessWidget {
   const BloodTestCard({super.key, required this.onBook});
@@ -15,10 +16,10 @@ class BloodTestCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFEAF2FF), Color(0xFFF5FAFF), Colors.white],
+          colors: [Color(0xFFFFF3E3), Color(0xFFFFFAF4), Colors.white],
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFDCE9FF)),
+        border: Border.all(color: const Color(0xFFFAD8B0)),
         boxShadow: AppShadows.soft,
       ),
       child: ClipRRect(
@@ -32,17 +33,15 @@ class BloodTestCard extends StatelessWidget {
               child: Icon(
                 Icons.science_rounded,
                 size: 132,
-                color: AppColors.royal.withValues(alpha: 0.055),
+                color: const Color(0xFFF5941F).withValues(alpha: 0.07),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
               child: Row(
                 children: [
-                  GradientIcon(
-                    icon: Icons.medical_information_rounded,
-                    primary: const Color(0xFFF43F5E),
-                    secondary: const Color(0xFFFB7185),
+                  ServiceIconBadge(
+                    type: ServiceType.tests,
                     size: 56,
                     radius: 18,
                   ),
@@ -72,7 +71,7 @@ class BloodTestCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 11),
                         Material(
-                          color: AppColors.royal,
+                          color: const Color(0xFFF5941F),
                           borderRadius: BorderRadius.circular(24),
                           child: InkWell(
                             onTap: onBook,

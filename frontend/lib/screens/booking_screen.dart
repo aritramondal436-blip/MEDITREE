@@ -9,7 +9,7 @@ import '../core/formatters.dart';
 import '../services/api_service.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/gradient_button.dart';
-import '../widgets/gradient_icon.dart';
+import '../widgets/service_icon_badge.dart';
 import '../widgets/nearby_care_map.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -67,8 +67,8 @@ class _BookingScreenState extends State<BookingScreen> {
 
   List<String> get _timeSlots =>
       (widget.availableSlots != null && widget.availableSlots!.isNotEmpty)
-          ? widget.availableSlots!
-          : bookingTimeSlots;
+      ? widget.availableSlots!
+      : bookingTimeSlots;
 
   List<String> get _modes {
     switch (widget.serviceType) {
@@ -103,7 +103,9 @@ class _BookingScreenState extends State<BookingScreen> {
       _selectedTime = 0;
     }
     if (widget.initialRequirement != null) {
-      final r = widget.serviceRequirementOptions.indexOf(widget.initialRequirement!);
+      final r = widget.serviceRequirementOptions.indexOf(
+        widget.initialRequirement!,
+      );
       if (r >= 0) _selectedRequirement = r;
     }
     _prefilled = true;
@@ -118,7 +120,8 @@ class _BookingScreenState extends State<BookingScreen> {
     super.dispose();
   }
 
-  String? _validateName(String? value) => (value == null || value.trim().isEmpty)
+  String? _validateName(String? value) =>
+      (value == null || value.trim().isEmpty)
       ? 'Please enter the patient name'
       : null;
 
@@ -129,18 +132,20 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   String? _validateAddress(String? value) =>
-      (value == null || value.trim().isEmpty) ? 'Please enter an address' : null;
+      (value == null || value.trim().isEmpty)
+      ? 'Please enter an address'
+      : null;
 
   void _showError(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmBooking() async {
     if (_isSubmitting) return;
 
-    final validationError = _validateName(_nameController.text) ??
+    final validationError =
+        _validateName(_nameController.text) ??
         _validatePhone(_phoneController.text) ??
         _validateAddress(_addressController.text);
     if (validationError != null) {
@@ -158,8 +163,12 @@ class _BookingScreenState extends State<BookingScreen> {
       _showError('Please select a time slot');
       return;
     }
-    final selectedLab = widget.labOptions.isNotEmpty ? widget.labOptions[_selectedLab.clamp(0, widget.labOptions.length - 1)] : null;
-    final selectedMode = _modes.isNotEmpty ? _modes[_selectedMode.clamp(0, _modes.length - 1)] : null;
+    final selectedLab = widget.labOptions.isNotEmpty
+        ? widget.labOptions[_selectedLab.clamp(0, widget.labOptions.length - 1)]
+        : null;
+    final selectedMode = _modes.isNotEmpty
+        ? _modes[_selectedMode.clamp(0, _modes.length - 1)]
+        : null;
     if (isTest && (selectedLab == null || selectedLab.trim().isEmpty)) {
       _showError('Please select a laboratory');
       return;
@@ -370,7 +379,7 @@ class _BookingScreenState extends State<BookingScreen> {
               title: widget.title,
               subtitle: widget.subtitle,
               price: widget.price,
-              icon: widget.serviceType.icon,
+              serviceType: widget.serviceType,
               colors: colors,
             ),
             const SizedBox(height: 24),
@@ -433,20 +442,29 @@ class _BookingScreenState extends State<BookingScreen> {
               spacing: 9,
               runSpacing: 9,
               children: List.generate(_modes.length, (index) {
-                final lockedCentreVisit = widget.serviceType == ServiceType.tests && !widget.homeCollectionAvailable;
+                final lockedCentreVisit =
+                    widget.serviceType == ServiceType.tests &&
+                    !widget.homeCollectionAvailable;
                 return _ChoicePill(
                   label: _modes[index],
                   selected: index == _selectedMode,
-                  onTap: lockedCentreVisit ? () {} : () => setState(() => _selectedMode = index),
+                  onTap: lockedCentreVisit
+                      ? () {}
+                      : () => setState(() => _selectedMode = index),
                 );
               }),
             ),
-            if (widget.serviceType == ServiceType.tests && !widget.homeCollectionAvailable) ...[
+            if (widget.serviceType == ServiceType.tests &&
+                !widget.homeCollectionAvailable) ...[
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
                   'Home sample collection is not available for this test. Please visit the centre.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -454,7 +472,9 @@ class _BookingScreenState extends State<BookingScreen> {
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   onPressed: () => openGoogleMaps(
-                    widget.mapQuery.isNotEmpty ? widget.mapQuery : widget.providerName,
+                    widget.mapQuery.isNotEmpty
+                        ? widget.mapQuery
+                        : widget.providerName,
                     context: context,
                   ),
                   icon: const Icon(Icons.directions_outlined, size: 18),
@@ -469,13 +489,16 @@ class _BookingScreenState extends State<BookingScreen> {
               Wrap(
                 spacing: 9,
                 runSpacing: 9,
-                children: List.generate(widget.serviceRequirementOptions.length, (index) {
-                  return _ChoicePill(
-                    label: widget.serviceRequirementOptions[index],
-                    selected: index == _selectedRequirement,
-                    onTap: () => setState(() => _selectedRequirement = index),
-                  );
-                }),
+                children: List.generate(
+                  widget.serviceRequirementOptions.length,
+                  (index) {
+                    return _ChoicePill(
+                      label: widget.serviceRequirementOptions[index],
+                      selected: index == _selectedRequirement,
+                      onTap: () => setState(() => _selectedRequirement = index),
+                    );
+                  },
+                ),
               ),
             ],
             const SizedBox(height: 24),
@@ -586,14 +609,14 @@ class _BookingSummary extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.price,
-    required this.icon,
+    required this.serviceType,
     required this.colors,
   });
 
   final String title;
   final String subtitle;
   final String price;
-  final IconData icon;
+  final ServiceType serviceType;
   final List<Color> colors;
 
   @override
@@ -615,13 +638,7 @@ class _BookingSummary extends StatelessWidget {
       ),
       child: Row(
         children: [
-          GradientIcon(
-            icon: icon,
-            primary: colors.first,
-            secondary: colors.last,
-            size: 56,
-            radius: 18,
-          ),
+          ServiceIconBadge(type: serviceType, size: 56, radius: 18),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

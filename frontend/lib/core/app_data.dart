@@ -248,8 +248,7 @@ const doctorCatalog = ServiceCatalogConfig(
   type: ServiceType.doctors,
   title: 'Doctors',
   tagline: 'Care from verified specialists',
-  description:
-      'Book an in-clinic visit or a home consultation with doctors across 20+ specialities.',
+  description: 'Book an in-clinic visit or a home consultation with doctors across 20+ specialities.',
   primary: Color(0xFF4F46E5),
   secondary: Color(0xFF818CF8),
   filters: ['All', 'General', 'Cardiology', 'Pediatrics', 'Orthopedics'],
@@ -385,7 +384,8 @@ const hospitalCatalog = ServiceCatalogConfig(
       badge: 'Private',
       tags: ['Private', '24x7', 'ICU'],
       rating: 4.5,
-      address: '7/2 Diamond Harbour Road, Alipore, Kolkata - 700027, West Bengal',
+      address:
+          '7/2 Diamond Harbour Road, Alipore, Kolkata - 700027, West Bengal',
       contactNumber: '08062136595',
       facilities: [
         '24x7 Emergency',
@@ -398,8 +398,7 @@ const hospitalCatalog = ServiceCatalogConfig(
         'Dialysis',
         'Cashless TPA',
       ],
-      mapQuery:
-          'CK Birla Hospital CMRI 7/2 Diamond Harbour Road Alipore Kolkata 700027',
+      mapQuery: 'CK Birla Hospital CMRI 7/2 Diamond Harbour Road Alipore Kolkata 700027',
     ),
   ],
 );
@@ -408,8 +407,7 @@ const pharmacyCatalog = ServiceCatalogConfig(
   type: ServiceType.pharmacy,
   title: 'Pharmacy',
   tagline: 'Medicines at your doorstep',
-  description:
-      'Order everyday medicines, wellness essentials and home health devices with express delivery.',
+  description: 'Order everyday medicines, wellness essentials and home health devices with express delivery.',
   primary: Color(0xFF14B8A6),
   secondary: Color(0xFF5EEAD4),
   filters: ['All', 'Fever', 'Vitamins', 'Devices', 'Baby care'],
@@ -436,7 +434,8 @@ const pharmacyCatalog = ServiceCatalogConfig(
       badge: 'Best seller',
       tags: ['Vitamins', 'Bone health'],
       rating: 4.9,
-      medicineInfo: 'Supports bone health and vitamin D levels. Use as advised.',
+      medicineInfo:
+          'Supports bone health and vitamin D levels. Use as advised.',
       inStock: true,
       requiresPrescription: false,
       unitLabel: 'pack',
@@ -487,8 +486,7 @@ const nurseCatalog = ServiceCatalogConfig(
   type: ServiceType.nurses,
   title: 'Nurses (Aya)',
   tagline: 'Compassionate care at home',
-  description:
-      'Find experienced ayas and home nurses for elder care, recovery and daily assistance.',
+  description: 'Find experienced ayas and home nurses for elder care, recovery and daily assistance.',
   primary: Color(0xFF8B5CF6),
   secondary: Color(0xFFC4B5FD),
   filters: ['All', 'Elder care', 'Night care', 'Postnatal'],
@@ -505,7 +503,12 @@ const nurseCatalog = ServiceCatalogConfig(
       experience: '8 years experience',
       contactNumber: '+91 98765 11001',
       availableSlots: ['07:00 AM', '09:00 AM', '02:00 PM', '07:00 PM'],
-      serviceOptions: ['Elder care', 'Post-surgery care', 'Medication support', 'Mobility assistance'],
+      serviceOptions: [
+        'Elder care',
+        'Post-surgery care',
+        'Medication support',
+        'Mobility assistance',
+      ],
     ),
     CatalogEntry(
       title: 'Maya Patil',
@@ -518,7 +521,12 @@ const nurseCatalog = ServiceCatalogConfig(
       experience: '5 years experience',
       contactNumber: '+91 98765 11002',
       availableSlots: ['08:00 AM', '10:00 AM', '01:00 PM', '05:00 PM'],
-      serviceOptions: ['Postnatal care', 'Newborn support', 'Elder care', 'Vitals monitoring'],
+      serviceOptions: [
+        'Postnatal care',
+        'Newborn support',
+        'Elder care',
+        'Vitals monitoring',
+      ],
     ),
     CatalogEntry(
       title: 'Rina Das',
@@ -531,7 +539,12 @@ const nurseCatalog = ServiceCatalogConfig(
       experience: '6 years experience',
       contactNumber: '+91 98765 11003',
       availableSlots: ['09:00 AM', '12:00 PM', '06:00 PM', '09:00 PM'],
-      serviceOptions: ['Night care', 'Physiotherapy support', 'Bathing & hygiene', 'Mobility assistance'],
+      serviceOptions: [
+        'Night care',
+        'Physiotherapy support',
+        'Bathing & hygiene',
+        'Mobility assistance',
+      ],
     ),
     CatalogEntry(
       title: 'Meera Singh',
@@ -544,7 +557,12 @@ const nurseCatalog = ServiceCatalogConfig(
       experience: '4 years experience',
       contactNumber: '+91 98765 11004',
       availableSlots: ['08:00 PM', '09:00 PM', '10:00 PM', '11:00 PM'],
-      serviceOptions: ['Night care', 'Dementia care', 'Medication support', 'Patient monitoring'],
+      serviceOptions: [
+        'Night care',
+        'Dementia care',
+        'Medication support',
+        'Patient monitoring',
+      ],
     ),
   ],
 );
@@ -553,10 +571,9 @@ const testCatalog = ServiceCatalogConfig(
   type: ServiceType.tests,
   title: 'Medical Tests',
   tagline: 'Trusted diagnostics, made easy',
-  description:
-      'Book blood tests, scans, cardiac checks, and health packages with secure digital reports.',
-  primary: Color(0xFFF43F5E),
-  secondary: Color(0xFFFB7185),
+  description: 'Book blood tests, scans, cardiac checks, and health packages with secure digital reports.',
+  primary: Color(0xFFFF8A00),
+  secondary: Color(0xFFFFB13B),
   filters: [
     'All',
     'Blood & Pathology',
@@ -575,7 +592,11 @@ const testCatalog = ServiceCatalogConfig(
       badge: 'Most popular',
       tags: ['Blood & Pathology', 'Popular', 'Fasting', 'Home collection'],
       rating: 4.9,
-      availableLabs: ['CityCare Diagnostics', 'Nova Pathology Lab', 'MediTree Labs'],
+      availableLabs: [
+        'CityCare Diagnostics',
+        'Nova Pathology Lab',
+        'MediTree Labs',
+      ],
       homeCollectionAvailable: true,
       medicineInfo: 'Comprehensive health screening with 68 parameters.',
       category: 'Blood & Pathology',
@@ -627,7 +648,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.8,
       availableLabs: ['CityCare Diagnostics', 'MediTree Labs'],
       homeCollectionAvailable: false,
-      medicineInfo: 'Glucose and diabetes markers for monitoring and diagnosis support.',
+      medicineInfo:
+          'Glucose and diabetes markers for monitoring and diagnosis support.',
       category: 'Blood & Pathology',
       sampleType: 'Blood',
       fastingRequired: true,
@@ -661,7 +683,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.8,
       availableLabs: ['CityCare Diagnostics', 'Nova Pathology Lab'],
       homeCollectionAvailable: true,
-      medicineInfo: 'Checks key vitamins and minerals including Vitamin D and B12.',
+      medicineInfo:
+          'Checks key vitamins and minerals including Vitamin D and B12.',
       category: 'Blood & Pathology',
       sampleType: 'Blood',
       reportTime: 'Reports in 24 hours',
@@ -677,7 +700,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.7,
       availableLabs: ['CityCare Diagnostics', 'MediTree Labs'],
       homeCollectionAvailable: true,
-      medicineInfo: 'Checks physical, chemical and microscopic urine parameters.',
+      medicineInfo:
+          'Checks physical, chemical and microscopic urine parameters.',
       category: 'Urine & Stool',
       sampleType: 'Urine',
       reportTime: 'Reports in 12 hours',
@@ -709,7 +733,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.6,
       availableLabs: ['CityCare Diagnostics', 'MediTree Labs'],
       homeCollectionAvailable: true,
-      medicineInfo: 'Checks stool for infection, digestion and occult blood markers.',
+      medicineInfo:
+          'Checks stool for infection, digestion and occult blood markers.',
       category: 'Urine & Stool',
       sampleType: 'Stool',
       reportTime: 'Reports in 24 hours',
@@ -759,7 +784,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.8,
       availableLabs: ['MEDTREE Healthcare Center'],
       homeCollectionAvailable: false,
-      medicineInfo: 'CT imaging with digital report from MEDTREE Healthcare Center.',
+      medicineInfo:
+          'CT imaging with digital report from MEDTREE Healthcare Center.',
       category: 'Imaging & Scans',
       sampleType: 'Scan',
       reportTime: 'Reports in 24 hours',
@@ -776,7 +802,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.9,
       availableLabs: ['MEDTREE Healthcare Center'],
       homeCollectionAvailable: false,
-      medicineInfo: 'MRI scan performed at the diagnostic centre with expert reporting.',
+      medicineInfo:
+          'MRI scan performed at the diagnostic centre with expert reporting.',
       category: 'Imaging & Scans',
       sampleType: 'Scan',
       reportTime: 'Reports in 24 hours',
@@ -861,7 +888,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.9,
       availableLabs: ['MEDTREE Healthcare Center', 'CityCare Diagnostics'],
       homeCollectionAvailable: true,
-      medicineInfo: 'Curated annual package covering key blood and wellness markers.',
+      medicineInfo:
+          'Curated annual package covering key blood and wellness markers.',
       category: 'Full Body Packages',
       sampleType: 'Blood / Urine',
       fastingRequired: true,
@@ -895,7 +923,8 @@ const testCatalog = ServiceCatalogConfig(
       rating: 4.9,
       availableLabs: ['MEDTREE Healthcare Center', 'Nova Pathology Lab'],
       homeCollectionAvailable: true,
-      medicineInfo: 'Key wellness tests including thyroid, CBC, vitamins and more.',
+      medicineInfo:
+          'Key wellness tests including thyroid, CBC, vitamins and more.',
       category: 'Full Body Packages',
       sampleType: 'Blood / Urine',
       fastingRequired: true,
