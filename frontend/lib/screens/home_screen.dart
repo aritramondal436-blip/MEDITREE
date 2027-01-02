@@ -12,7 +12,6 @@ import '../widgets/home_service_tile.dart';
 import '../widgets/nearby_care_map.dart';
 import '../widgets/section_header.dart';
 import '../widgets/service_icon_badge.dart';
-import 'emergency_bot_screen.dart';
 import 'notifications_screen.dart';
 import 'nearby_hospitals_screen.dart';
 import 'marketplace_orders_screen.dart';
@@ -121,12 +120,6 @@ class HomeScreen extends StatelessWidget {
                       benefits: benefits,
                       backgroundColor: Colors.white,
                       borderColor: const Color(0xFFE6EFEC),
-                      onTap: (benefit) {
-                        if (benefit.title == '24x7 Support') {
-                          Navigator.of(context)
-                              .push(premiumRoute(const EmergencyBotScreen()));
-                        }
-                      },
                     ),
                   ],
                 ),
