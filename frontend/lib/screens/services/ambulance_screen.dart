@@ -2011,179 +2011,46 @@ class _LiveMapCard extends StatelessWidget {
             ? pickupAddress
             : 'Request an ambulance to see live status here.');
 
-    if (latitude != null && longitude != null) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: AppShadows.card,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _LiveDot(),
-                      SizedBox(width: 5),
-                      Text(
-                        'LIVE STATUS',
-                        style: TextStyle(
-                          color: AppColors.ink,
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                AppChip(
-                  label: statusPill,
-                  color: statusColor,
-                  icon: Icons.airport_shuttle_rounded,
-                  dense: true,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            GoogleMapsEmbed(
-              latitude: latitude!,
-              longitude: longitude!,
-              label: pickupAddress.isNotEmpty ? pickupAddress : statusMessage,
-              height: 220,
-              borderRadius: 18,
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.local_hospital_rounded,
-                    color: AppColors.royal,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          statusLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: onShareLocation,
-                    icon: sharing
-                        ? const SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.share_rounded, size: 14),
-                    label: Text(sharing ? 'Sharing...' : 'Share'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.royal,
-                      side: const BorderSide(color: AppColors.royal),
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final hasLiveGps = latitude != null && longitude != null;
+    final mapLat = latitude ?? kDefaultMapLatitude;
+    final mapLng = longitude ?? kDefaultMapLongitude;
 
     return Container(
-      height: 196,
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF2FB),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: AppShadows.card,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: CustomPaint(painter: _MapPainter())),
-            Positioned(
-              top: 12,
-              left: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 5,
                 ),
-                child: const Row(
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _LiveDot(),
-                    SizedBox(width: 5),
-                    Text(
+                    AnimatedBuilder(
+                      animation: pulse,
+                      builder: (context, child) => Opacity(
+                        opacity: 0.45 + (0.55 * (1 - pulse.value)),
+                        child: child,
+                      ),
+                      child: const _LiveDot(),
+                    ),
+                    const SizedBox(width: 5),
+                    const Text(
                       'LIVE STATUS',
                       style: TextStyle(
                         color: AppColors.ink,
@@ -2195,128 +2062,105 @@ class _LiveMapCard extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: AppChip(
+              const Spacer(),
+              AppChip(
                 label: statusPill,
                 color: statusColor,
                 icon: Icons.airport_shuttle_rounded,
                 dense: true,
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GoogleMapsEmbed(
+            latitude: mapLat,
+            longitude: mapLng,
+            label: pickupAddress.isNotEmpty
+                ? pickupAddress
+                : (hasLiveGps
+                    ? statusMessage
+                    : 'Kolkata (default — waiting for GPS)'),
+            height: 220,
+            borderRadius: 12,
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
             ),
-            Align(
-              alignment: const Alignment(0.18, -0.12),
-              child: AnimatedBuilder(
-                animation: pulse,
-                builder: (context, child) {
-                  return Stack(
-                    alignment: Alignment.center,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.local_hospital_rounded,
+                  color: AppColors.royal,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 42 + (pulse.value * 46),
-                        height: 42 + (pulse.value * 46),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(
-                            alpha: 0.18 * (1 - pulse.value),
-                          ),
-                          shape: BoxShape.circle,
+                      Text(
+                        statusLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      child!,
-                    ],
-                  );
-                },
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [statusColor, statusColor.withValues(alpha: 0.75)],
-                    ),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: [
-                      BoxShadow(
-                        color: statusColor.withValues(alpha: 0.35),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.airport_shuttle_rounded,
-                    color: Colors.white,
-                    size: 19,
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: onShareLocation,
+                  icon: sharing
+                      ? const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.share_rounded, size: 14),
+                  label: Text(sharing ? 'Sharing...' : 'Share'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.royal,
+                    side: const BorderSide(color: AppColors.royal),
+                    backgroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.local_hospital_rounded,
-                      color: AppColors.royal,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            statusLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    AppChip(
-                      label: statusPill,
-                      color: statusColor,
-                      dense: true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -2443,92 +2287,4 @@ class _TipCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _MapPainter extends CustomPainter {
-  const _MapPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final background = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFEAF4FF), Color(0xFFF4F9FF)],
-      ).createShader(rect);
-    canvas.drawRect(rect, background);
-
-    final blockPaint = Paint()..color = const Color(0xFFDCE9F8);
-    final parkPaint = Paint()..color = const Color(0xFFD7F0E2);
-    final roadPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 18
-      ..strokeCap = StrokeCap.round;
-    final roadEdge = Paint()
-      ..color = const Color(0xFFD8E5F4)
-      ..strokeWidth = 20
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.06,
-          size.height * 0.1,
-          size.width * 0.24,
-          size.height * 0.2,
-        ),
-        const Radius.circular(10),
-      ),
-      blockPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.62,
-          size.height * 0.16,
-          size.width * 0.3,
-          size.height * 0.26,
-        ),
-        const Radius.circular(10),
-      ),
-      parkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.08,
-          size.height * 0.62,
-          size.width * 0.22,
-          size.height * 0.22,
-        ),
-        const Radius.circular(10),
-      ),
-      blockPaint,
-    );
-
-    final road1 = Path()
-      ..moveTo(-10, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.56,
-        size.width * 0.58,
-        size.height * 0.42,
-      )
-      ..lineTo(size.width + 10, size.height * 0.28);
-    final road2 = Path()
-      ..moveTo(size.width * 0.28, -10)
-      ..lineTo(size.width * 0.36, size.height + 10);
-    final road3 = Path()
-      ..moveTo(-10, size.height * 0.28)
-      ..lineTo(size.width + 10, size.height * 0.52);
-
-    for (final path in [road1, road2, road3]) {
-      canvas.drawPath(path, roadEdge);
-      canvas.drawPath(path, roadPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

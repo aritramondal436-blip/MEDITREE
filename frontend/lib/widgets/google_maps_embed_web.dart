@@ -23,14 +23,14 @@ Widget buildGoogleMapsEmbedView({
       (int viewId) {
         final iframe = web.HTMLIFrameElement()
           ..src = embedUrl
-          ..style.border = '0'
           ..style.width = '100%'
           ..style.height = '100%'
+          ..style.border = 'none'
           ..style.display = 'block'
           ..style.borderRadius = '${borderRadius.round()}px'
+          ..referrerPolicy = 'no-referrer-when-downgrade'
           ..allowFullscreen = true
-          ..setAttribute('loading', 'lazy')
-          ..setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+          ..setAttribute('loading', 'eager');
         return iframe;
       },
     );
@@ -45,12 +45,9 @@ Widget buildGoogleMapsEmbedView({
     children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: Container(
-          height: height,
+        child: SizedBox(
           width: double.infinity,
-          decoration: const BoxDecoration(
-            color: AppColors.aquaMist,
-          ),
+          height: height,
           child: HtmlElementView(
             key: ValueKey<String>(viewType),
             viewType: viewType,

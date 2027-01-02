@@ -501,18 +501,18 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (_latitude != null && _longitude != null) ...[
-                    const SizedBox(height: 12),
-                    GoogleMapsEmbed(
-                      latitude: _latitude!,
-                      longitude: _longitude!,
-                      label: _pickupController.text.trim().isEmpty
-                          ? null
-                          : _pickupController.text.trim(),
-                      height: 220,
-                      borderRadius: 16,
-                    ),
-                  ],
+                  const SizedBox(height: 12),
+                  GoogleMapsEmbed(
+                    latitude: _latitude ?? kDefaultMapLatitude,
+                    longitude: _longitude ?? kDefaultMapLongitude,
+                    label: _pickupController.text.trim().isNotEmpty
+                        ? _pickupController.text.trim()
+                        : (_latitude == null || _longitude == null
+                            ? 'Kolkata (default — waiting for GPS)'
+                            : null),
+                    height: 220,
+                    borderRadius: 12,
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     children: [

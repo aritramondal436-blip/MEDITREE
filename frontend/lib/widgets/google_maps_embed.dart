@@ -4,6 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'google_maps_embed_stub.dart'
     if (dart.library.js_interop) 'google_maps_embed_web.dart';
 
+const double kDefaultMapLatitude = 22.5726;
+const double kDefaultMapLongitude = 88.3639;
+
 String googleMapsEmbedUrl(
   double latitude,
   double longitude, {
@@ -48,7 +51,7 @@ class GoogleMapsEmbed extends StatelessWidget {
     required this.longitude,
     this.label,
     this.height = 220,
-    this.borderRadius = 18,
+    this.borderRadius = 12,
     this.zoom = 16,
   });
 
@@ -61,9 +64,8 @@ class GoogleMapsEmbed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final roundedLat = latitude.toStringAsFixed(5);
-    final roundedLng = longitude.toStringAsFixed(5);
-    final viewType = 'google-maps-embed-$roundedLat-$roundedLng-$zoom';
+    final viewType =
+        'gmap-${latitude.toStringAsFixed(4)}-${longitude.toStringAsFixed(4)}';
     final embedUrl = googleMapsEmbedUrl(latitude, longitude, zoom: zoom);
 
     return buildGoogleMapsEmbedView(
