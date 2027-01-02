@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/app_models.dart';
 import '../../core/app_state.dart';
@@ -25,12 +28,25 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
   final _destinationController = TextEditingController();
   final _notesController = TextEditingController();
 
+  StreamSubscription<Position>? _positionStream;
+  Position? _lastGeocodedPosition;
+  String _lastAutoPickupAddress = '';
   double? _latitude;
   double? _longitude;
   String? _locationUrl;
   bool _locating = false;
+  bool _sharing = false;
+  bool _geocoding = false;
   bool _prefilled = false;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_initLocationTracking()),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -45,6 +61,7 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
 
   @override
   void dispose() {
+    _positionStream?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
     _pickupController.dispose();
@@ -53,21 +70,20 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
     super.dispose();
   }
 
-  String _googleMapsUrl(double latitude, double longitude) {
-    return googleMapsSearchUrl(latitude, longitude);
+  String _liveMapsUrl(double latitude, double longitude) {
+    return 'https://www.google.com/maps?q=${latitude.toStringAsFixed(6)},${longitude.toStringAsFixed(6)}';
   }
 
-  Future<void> _locateMe() async {
-    if (_locating) return;
-    setState(() => _locating = true);
+  Future<bool> _ensureLocationPermission({required bool showErrors}) async {
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        if (!context.mounted) return;
-        _showMessage(
-          'Location services are off. Enable location services or enter the pickup address manually.',
-        );
-        return;
+        if (showErrors && mounted) {
+          _showMessage(
+            'Location services are off. Enable location services or enter the pickup address manually.',
+          );
+        }
+        return false;
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -75,80 +91,206 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        if (!context.mounted) return;
-        _showMessage(
-          permission == LocationPermission.deniedForever
-              ? 'Location permission is permanently denied. Enable it in device settings or enter the pickup address manually.'
-              : 'Location permission was denied. Allow location access or enter the pickup address manually.',
-        );
-        return;
+        if (showErrors && mounted) {
+          _showMessage(
+            permission == LocationPermission.deniedForever
+                ? 'Location permission is permanently denied. Enable it in device settings or enter the pickup address manually.'
+                : 'Location permission was denied. Allow location access or enter the pickup address manually.',
+          );
+        }
+        return false;
       }
       if (permission != LocationPermission.whileInUse &&
           permission != LocationPermission.always) {
-        if (!context.mounted) return;
-        _showMessage(
-          'Location permission is unavailable. Enter the pickup address manually.',
-        );
-        return;
+        if (showErrors && mounted) {
+          _showMessage(
+            'Location permission is unavailable. Enter the pickup address manually.',
+          );
+        }
+        return false;
       }
+      return true;
+    } catch (_) {
+      if (showErrors && mounted) {
+        _showMessage(
+          'Could not check location permission. Enter the pickup address manually.',
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<void> _initLocationTracking() async {
+    final allowed = await _ensureLocationPermission(showErrors: false);
+    if (!allowed || !mounted) return;
+    await _startPositionStream();
+    if (_latitude == null || _longitude == null) {
+      try {
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+          ),
+        ).timeout(const Duration(seconds: 12));
+        if (!mounted) return;
+        _applyPosition(position, forceUpdatePickup: false);
+      } catch (_) {
+        // Stream will continue listening for updates.
+      }
+    }
+  }
+
+  Future<void> _startPositionStream() async {
+    if (_positionStream != null) return;
+    _positionStream = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 5,
+      ),
+    ).listen(
+      (position) {
+        if (!mounted) return;
+        _applyPosition(position, forceUpdatePickup: false);
+      },
+      onError: (_) {
+        // Keep manual entry and retry available if stream errors.
+      },
+    );
+  }
+
+  void _applyPosition(Position position, {required bool forceUpdatePickup}) {
+    setState(() {
+      _latitude = position.latitude;
+      _longitude = position.longitude;
+      _locationUrl = _liveMapsUrl(position.latitude, position.longitude);
+    });
+    unawaited(_updatePickupAddress(position, force: forceUpdatePickup));
+  }
+
+  Future<void> _updatePickupAddress(
+    Position position, {
+    required bool force,
+  }) async {
+    final currentText = _pickupController.text.trim();
+    final canAutoReplace =
+        force || currentText.isEmpty || currentText == _lastAutoPickupAddress;
+    if (!canAutoReplace || _geocoding) return;
+
+    final lastGeocoded = _lastGeocodedPosition;
+    if (!force && lastGeocoded != null) {
+      final moved = Geolocator.distanceBetween(
+        lastGeocoded.latitude,
+        lastGeocoded.longitude,
+        position.latitude,
+        position.longitude,
+      );
+      if (moved < 25) return;
+    }
+
+    _geocoding = true;
+    final fallback =
+        '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+    try {
+      String? resolved;
+      try {
+        final placemarks = await placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        );
+        if (placemarks.isNotEmpty) {
+          final placemark = placemarks.first;
+          final parts = <String>[
+            placemark.street ?? '',
+            placemark.subLocality ?? '',
+            placemark.locality ?? '',
+            placemark.administrativeArea ?? '',
+          ]
+              .map((part) => part.trim())
+              .where((part) => part.isNotEmpty)
+              .toSet();
+          if (parts.isNotEmpty) {
+            resolved = parts.join(', ');
+          }
+        }
+      } catch (_) {
+        resolved = null;
+      }
+
+      if (!mounted) return;
+      final address = resolved ?? (force || currentText.isEmpty ? fallback : '');
+      if (address.isEmpty) return;
+
+      _lastGeocodedPosition = position;
+      _lastAutoPickupAddress = address;
+      _pickupController.text = address;
+      setState(() {});
+    } finally {
+      _geocoding = false;
+    }
+  }
+
+  Future<Position?> _fetchFreshPosition({
+    required bool showSuccessMessage,
+  }) async {
+    final allowed = await _ensureLocationPermission(showErrors: true);
+    if (!allowed || !mounted) return null;
+    try {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
         ),
       ).timeout(const Duration(seconds: 15));
-      if (!context.mounted) return;
-      setState(() {
-        _latitude = position.latitude;
-        _longitude = position.longitude;
-        _locationUrl = _googleMapsUrl(position.latitude, position.longitude);
-      });
-      _showMessage('Current location added to this request.');
+      if (!mounted) return null;
+      _applyPosition(position, forceUpdatePickup: true);
+      unawaited(_startPositionStream());
+      if (showSuccessMessage) {
+        _showMessage('Current location added to this request.');
+      }
+      return position;
     } catch (_) {
-      if (!context.mounted) return;
-      _showMessage(
-        'Could not get your location. Enter the pickup address manually.',
-      );
+      if (mounted) {
+        _showMessage(
+          'Could not get your location. Enter the pickup address manually.',
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _locateMe() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      await _fetchFreshPosition(showSuccessMessage: true);
     } finally {
       if (mounted) setState(() => _locating = false);
     }
   }
 
   Future<void> _shareLocation() async {
-    final latitude = _latitude;
-    final longitude = _longitude;
-    if (latitude == null || longitude == null) return;
-    final url = _googleMapsUrl(latitude, longitude);
-
-    var copied = false;
+    if (_sharing) return;
+    setState(() => _sharing = true);
     try {
-      await Clipboard.setData(ClipboardData(text: url));
-      copied = true;
-    } catch (_) {
-      copied = false;
-    }
-
-    var launched = false;
-    try {
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        launched = await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
+      var latitude = _latitude;
+      var longitude = _longitude;
+      if (latitude == null || longitude == null) {
+        final position = await _fetchFreshPosition(showSuccessMessage: false);
+        if (!mounted || position == null) return;
+        latitude = position.latitude;
+        longitude = position.longitude;
       }
-    } catch (_) {
-      launched = false;
-    }
 
-    if (!context.mounted) return;
-    if (launched && copied) {
-      _showMessage('Location link copied and opened in Google Maps.');
-    } else if (copied) {
-      _showMessage('Location link copied to clipboard.');
-    } else if (launched) {
-      _showMessage('Location link opened in Google Maps.');
-    } else {
-      _showMessage('Could not share your location. Please try again.');
+      final liveUrl = _liveMapsUrl(latitude, longitude);
+      final message = 'Emergency! Here is my live location: $liveUrl';
+
+      try {
+        await SharePlus.instance.share(ShareParams(text: message));
+      } catch (_) {
+        await Clipboard.setData(ClipboardData(text: message));
+        if (!mounted) return;
+        _showMessage('Live location link copied! Paste in WhatsApp or SMS.');
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -352,7 +494,7 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
                   Text(
                     _latitude == null || _longitude == null
                         ? 'Add GPS coordinates so the dispatch team can find you faster.'
-                        : 'GPS: ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
+                        : 'GPS: ${_latitude!.toStringAsFixed(6)}, ${_longitude!.toStringAsFixed(6)}',
                     style: const TextStyle(
                       color: AppColors.muted,
                       fontSize: 10.5,
@@ -397,11 +539,20 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _latitude == null || _longitude == null
-                              ? null
-                              : _shareLocation,
-                          icon: const Icon(Icons.share_rounded, size: 16),
-                          label: const Text('Share location'),
+                          onPressed: _sharing ? null : _shareLocation,
+                          icon: _sharing
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                )
+                              : const Icon(Icons.share_rounded, size: 16),
+                          label: Text(_sharing ? 'Sharing...' : 'Share location'),
                         ),
                       ),
                     ],

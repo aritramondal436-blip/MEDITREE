@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_data.dart';
@@ -107,6 +109,7 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
   late final AnimationController _pulseController;
   Timer? _pollTimer;
   Timer? _resetTimer;
+  StreamSubscription<Position>? _positionStream;
 
   AmbulanceBookingStage _stage = AmbulanceBookingStage.idle;
   OrderItem? _activeOrder;
@@ -116,6 +119,7 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
   double? _userLng;
   String _pickupAddress = '';
   bool _locating = false;
+  bool _sharing = false;
   bool _showCancelledBanner = false;
   bool _pollingInFlight = false;
   bool _requesting = false;
@@ -132,6 +136,7 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
 
   @override
   void dispose() {
+    _positionStream?.cancel();
     _pollTimer?.cancel();
     _resetTimer?.cancel();
     _pulseController.dispose();
@@ -143,6 +148,7 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
     if (initial != null) {
       _setOrder(initial, startPolling: _isTrackableStatus(initial.status));
     }
+    unawaited(_initLocationTracking());
     try {
       await _refreshMarketplace();
     } catch (_) {
@@ -287,20 +293,66 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
     }
   }
 
-  Future<void> _ensureUserLocation() async {
-    if (_userLat != null && _userLng != null || _locating) return;
+  Future<bool> _hasLocationPermission({bool requestIfDenied = true}) async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return false;
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied && requestIfDenied) {
+      permission = await Geolocator.requestPermission();
+    }
+    return permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always;
+  }
+
+  Future<void> _initLocationTracking() async {
+    try {
+      final allowed = await _hasLocationPermission(requestIfDenied: false);
+      if (!allowed || !mounted) return;
+      _startPositionStream();
+      if (_userLat == null || _userLng == null) {
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings:
+              const LocationSettings(accuracy: LocationAccuracy.high),
+        ).timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        setState(() {
+          _userLat = position.latitude;
+          _userLng = position.longitude;
+        });
+      }
+    } catch (_) {
+      // best-effort only; View Route falls back gracefully
+    }
+  }
+
+  void _startPositionStream() {
+    if (_positionStream != null) return;
+    _positionStream = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 5,
+      ),
+    ).listen(
+      (position) {
+        if (!mounted) return;
+        setState(() {
+          _userLat = position.latitude;
+          _userLng = position.longitude;
+        });
+      },
+      onError: (_) {
+        // best-effort only; manual refresh remains available
+      },
+    );
+  }
+
+  Future<void> _ensureUserLocation({bool force = false}) async {
+    if ((!force && _userLat != null && _userLng != null) || _locating) return;
     _locating = true;
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) return;
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission != LocationPermission.whileInUse &&
-          permission != LocationPermission.always) {
-        return;
-      }
+      final allowed = await _hasLocationPermission(requestIfDenied: true);
+      if (!allowed) return;
+      _startPositionStream();
       final position = await Geolocator.getCurrentPosition(
         locationSettings:
             const LocationSettings(accuracy: LocationAccuracy.high),
@@ -314,6 +366,43 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
       // best-effort only; View Route falls back gracefully
     } finally {
       _locating = false;
+    }
+  }
+
+  Future<void> _shareLiveLocation() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      if (_userLat == null || _userLng == null) {
+        await _ensureUserLocation(force: true);
+      }
+      if (!mounted) return;
+      final lat = _userLat;
+      final lng = _userLng;
+      if (lat == null || lng == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not get your live GPS location yet.'),
+          ),
+        );
+        return;
+      }
+      final message =
+          'Emergency! Here is my live location: https://www.google.com/maps?q=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}';
+      try {
+        await SharePlus.instance.share(ShareParams(text: message));
+      } catch (_) {
+        await Clipboard.setData(ClipboardData(text: message));
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text('Live location link copied! Paste in WhatsApp or SMS.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -464,14 +553,17 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
       _requesting = true;
       _showCancelledBanner = false;
     });
-    await _ensureUserLocation();
+    await _ensureUserLocation(force: _userLat == null || _userLng == null);
     if (!mounted) return;
     final state = AppScope.of(context);
     final user = state.user;
-    final pickupAddress =
-        user.address.trim().isEmpty ? 'Current location' : user.address.trim();
+    final pickupAddress = _pickupAddress.trim().isNotEmpty
+        ? _pickupAddress.trim()
+        : (user.address.trim().isEmpty
+            ? 'Current location'
+            : user.address.trim());
     final pickupNote = (_userLat != null && _userLng != null)
-        ? '$pickupAddress (${_userLat!.toStringAsFixed(5)}, ${_userLng!.toStringAsFixed(5)})'
+        ? '$pickupAddress (${_userLat!.toStringAsFixed(6)}, ${_userLng!.toStringAsFixed(6)})'
         : pickupAddress;
 
     try {
@@ -1046,6 +1138,8 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
                     statusMessage: _statusMessageFor(order),
                     latitude: _userLat,
                     longitude: _userLng,
+                    onShareLocation: _sharing ? null : _shareLiveLocation,
+                    sharing: _sharing,
                   ),
                   const SizedBox(height: 14),
                   if (_stage == AmbulanceBookingStage.requested)
@@ -1885,6 +1979,8 @@ class _LiveMapCard extends StatelessWidget {
     required this.statusMessage,
     this.latitude,
     this.longitude,
+    this.onShareLocation,
+    this.sharing = false,
   });
 
   final AnimationController pulse;
@@ -1893,6 +1989,8 @@ class _LiveMapCard extends StatelessWidget {
   final String statusMessage;
   final double? latitude;
   final double? longitude;
+  final VoidCallback? onShareLocation;
+  final bool sharing;
 
   @override
   Widget build(BuildContext context) {
@@ -2013,6 +2111,36 @@ class _LiveMapCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: onShareLocation,
+                    icon: sharing
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.share_rounded, size: 14),
+                    label: Text(sharing ? 'Sharing...' : 'Share'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.royal,
+                      side: const BorderSide(color: AppColors.royal),
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
                 ],
