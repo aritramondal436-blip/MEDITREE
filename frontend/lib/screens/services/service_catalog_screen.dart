@@ -15,7 +15,6 @@ import '../../widgets/service_icon_badge.dart';
 import '../../widgets/nearby_care_map.dart';
 import '../../widgets/section_header.dart';
 import '../booking_screen.dart';
-import '../pharmacy_order_screen.dart';
 import '../reports_screen.dart';
 
 class ServiceCatalogScreen extends StatefulWidget {
@@ -865,121 +864,6 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
     );
   }
 
-  void _openPharmacyDetails(CatalogEntry entry) {
-    final config = widget.config;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ServiceIconBadge(
-                    type: config.type,
-                    size: 52,
-                    radius: 16,
-                    glow: false,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.title,
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          entry.price,
-                          style: TextStyle(
-                            color: config.primary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                entry.medicineInfo ?? entry.subtitle,
-                style: const TextStyle(
-                  color: AppColors.mutedNavy,
-                  fontSize: 12.5,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _DetailLine(
-                label: 'Availability',
-                value: entry.inStock ? 'In stock' : 'Out of stock',
-              ),
-              _DetailLine(
-                label: 'Prescription',
-                value: entry.requiresPrescription
-                    ? 'Required (valid prescription)'
-                    : 'Not required',
-              ),
-              _DetailLine(label: 'Unit', value: entry.unitLabel ?? 'Item'),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.aquaMist,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Prescription medicines are dispensed only against a valid prescription, as per applicable pharmacy regulations.',
-                  style: TextStyle(
-                    color: AppColors.mutedNavy,
-                    fontSize: 10.5,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: !entry.inStock
-                      ? null
-                      : () {
-                          Navigator.pop(sheetContext);
-                          Navigator.of(context).push(
-                            premiumRoute(PharmacyOrderScreen(entry: entry)),
-                          );
-                        },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: config.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(entry.inStock ? 'Place order' : 'Out of stock'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _openMap(String address) async {
     final uri = Uri.https('www.openstreetmap.org', '/search', {
       'query': address,
@@ -1229,6 +1113,27 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
         (a, b) => (a.distanceKm ?? 999).compareTo(b.distanceKm ?? 999),
       );
     }
+    final filteredLiveListings = isPharmacy
+        ? _marketplaceListings.where((listing) {
+            final meta = listing.metadata;
+            final tags = <String>[
+              if (meta['category'] != null) meta['category'].toString(),
+              if (meta['tag'] != null) meta['tag'].toString(),
+              if (meta['tags'] is List)
+                ...(meta['tags'] as List).map((e) => e.toString()),
+            ];
+            final haystack =
+                '${listing.title} ${listing.description} ${meta['subtitle'] ?? ''} ${meta['medicineInfo'] ?? ''} ${meta['details'] ?? ''} ${meta['usage'] ?? ''} ${tags.join(' ')}'
+                    .toLowerCase();
+            final filterLower = selectedLabel.toLowerCase();
+            final matchesFilter =
+                selectedLabel == 'All' ||
+                tags.any((t) => t.toLowerCase() == filterLower) ||
+                haystack.contains(filterLower);
+            final matchesQuery = query.isEmpty || haystack.contains(query);
+            return matchesFilter && matchesQuery;
+          }).toList()
+        : _marketplaceListings;
 
     return Scaffold(
       body: SafeArea(
@@ -1364,76 +1269,152 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                         child: LinearProgressIndicator(),
                       ),
                     if (_marketplaceError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _marketplaceError!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
+                      isPharmacy
+                          ? Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(22),
+                                boxShadow: AppShadows.card,
+                              ),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    color: Colors.red,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _marketplaceError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.red,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  FilledButton.icon(
+                                    onPressed: _marketplaceLoading
+                                        ? null
+                                        : _loadMarketplace,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: config.primary,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 17,
+                                    ),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                _marketplaceError!,
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            ),
                     if (!_marketplaceLoading &&
                         _marketplaceError == null &&
                         _marketplaceListings.isEmpty)
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('No live listings available yet.'),
+                      isPharmacy
+                          ? _EmptyPharmacyState(
+                              color: config.primary,
+                              loading: _marketplaceLoading,
+                              onRetry: _loadMarketplace,
+                            )
+                          : const Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Text('No live listings available yet.'),
+                              ),
+                            ),
+                    if (isPharmacy) ...[
+                      if (!_marketplaceLoading &&
+                          _marketplaceError == null &&
+                          _marketplaceListings.isNotEmpty &&
+                          filteredLiveListings.isEmpty)
+                        _EmptyFilter(
+                          color: config.primary,
+                          label: query.isNotEmpty ? query : selectedLabel,
+                        )
+                      else
+                        for (final listing in filteredLiveListings)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _PharmacyListingCard(
+                              listing: listing,
+                              primaryColor: config.primary,
+                              onOrder: () => _orderMarketplaceListing(listing),
+                            ),
+                          ),
+                    ] else ...[
+                      for (final listing in _marketplaceListings)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            title: Text(listing.title),
+                            subtitle: Text(
+                              '${listing.description}\n${listing.price}',
+                            ),
+                            isThreeLine: true,
+                            trailing: FilledButton(
+                              onPressed: () =>
+                                  _orderMarketplaceListing(listing),
+                              child: const Text('Order'),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      const Divider(),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Sample local catalog (demo)',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    for (final listing in _marketplaceListings)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          title: Text(listing.title),
-                          subtitle: Text(
-                            '${listing.description}\n${listing.price}',
-                          ),
-                          isThreeLine: true,
-                          trailing: FilledButton(
-                            onPressed: () => _orderMarketplaceListing(listing),
-                            child: const Text('Order'),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    const Divider(),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Sample local catalog (demo)',
-                      style: TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                      const SizedBox(height: 8),
+                    ],
                   ],
-                  if (entries.isEmpty)
-                    _EmptyFilter(color: config.primary, label: selectedLabel)
-                  else
-                    ...entries.map(
-                      (entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _CatalogCard(
-                          entry: entry,
-                          config: config,
-                          onBook: () => isDoctor
-                              ? _openDoctorDetails(entry)
-                              : isHospital
-                              ? _openHospitalDetails(entry)
-                              : isPharmacy
-                              ? _openPharmacyDetails(entry)
-                              : isNurse
-                              ? _openNurseDetails(entry)
-                              : isTest
-                              ? _openTestDetails(entry)
-                              : _openBooking(entry),
-                          onSecondary: isHospital
-                              ? () => _openBooking(entry)
-                              : null,
+                  if (!isPharmacy) ...[
+                    if (entries.isEmpty)
+                      _EmptyFilter(color: config.primary, label: selectedLabel)
+                    else
+                      ...entries.map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _CatalogCard(
+                            entry: entry,
+                            config: config,
+                            onBook: () => isDoctor
+                                ? _openDoctorDetails(entry)
+                                : isHospital
+                                ? _openHospitalDetails(entry)
+                                : isNurse
+                                ? _openNurseDetails(entry)
+                                : isTest
+                                ? _openTestDetails(entry)
+                                : _openBooking(entry),
+                            onSecondary: isHospital
+                                ? () => _openBooking(entry)
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
+                  ],
                   const SizedBox(height: 8),
                   _SupportCard(color: config.primary),
                 ],
@@ -1947,6 +1928,332 @@ class _CatalogCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PharmacyListingCard extends StatelessWidget {
+  const _PharmacyListingCard({
+    required this.listing,
+    required this.primaryColor,
+    required this.onOrder,
+  });
+
+  final ServiceListing listing;
+  final Color primaryColor;
+  final VoidCallback onOrder;
+
+  static String? _firstNonEmpty(List<dynamic> candidates) {
+    for (final value in candidates) {
+      if (value == null) continue;
+      final text = value.toString().trim();
+      if (text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  static bool? _parseNullableBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) {
+      if (value == 1) return true;
+      if (value == 0) return false;
+    }
+    if (value is String) {
+      final lower = value.trim().toLowerCase();
+      if (lower == 'true' || lower == 'yes' || lower == '1') return true;
+      if (lower == 'false' || lower == 'no' || lower == '0') return false;
+    }
+    return null;
+  }
+
+  static double? _parseNullableRating(dynamic value) {
+    if (value is num) {
+      final r = value.toDouble();
+      return r > 0 ? r : null;
+    }
+    if (value is String) {
+      final parsed = double.tryParse(value.trim());
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    return null;
+  }
+
+  static String _formatListingPrice(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '—';
+    final hasDigits = RegExp(r'\d').hasMatch(trimmed);
+    if (!hasDigits) return trimmed;
+    final parsed = parseInrAmount(trimmed);
+    if (parsed > 0 || RegExp(r'^[\s₹rRs.]*0+(?:\.0+)?\s*$').hasMatch(trimmed)) {
+      return formatInr(parsed);
+    }
+    return trimmed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = listing.metadata;
+    final title = _firstNonEmpty([listing.title]) ?? 'Medicine';
+    final subtitle = _firstNonEmpty([
+          meta['subtitle'],
+          meta['packInfo'],
+          listing.description,
+        ]) ??
+        'Pharmacy listing';
+    final infoText = _firstNonEmpty([
+          meta['medicineInfo'],
+          meta['details'],
+          meta['usage'],
+          listing.description,
+        ]) ??
+        'Consult a physician or pharmacist before use.';
+    final rating = _parseNullableRating(meta['rating']);
+    final inStock = _parseNullableBool(meta['inStock']) ?? listing.active;
+    final rxRequired = _parseNullableBool(
+      meta['requiresPrescription'] ??
+          meta['rxRequired'] ??
+          meta['prescriptionRequired'],
+    );
+    final prescriptionText = rxRequired == true
+        ? 'Prescription required'
+        : rxRequired == false
+        ? 'No prescription required'
+        : 'Prescription check at checkout';
+    final badgeLabel = _firstNonEmpty([meta['badge']]) ??
+        (inStock ? 'In stock' : 'Unavailable');
+    final priceText = _formatListingPrice(listing.price);
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ServiceIconBadge(
+                type: ServiceType.pharmacy,
+                size: 50,
+                radius: 16,
+                glow: false,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
+                    ),
+                    if (rating != null) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            color: AppColors.warning,
+                            size: 13,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            rating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 86),
+                child: Text(
+                  priceText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _InfoRow(
+            icon: Icons.info_outline_rounded,
+            text: infoText,
+          ),
+          const SizedBox(height: 4),
+          _InfoRow(
+            icon: inStock
+                ? Icons.check_circle_outline
+                : Icons.cancel_outlined,
+            text: inStock ? 'Available / In stock' : 'Currently unavailable',
+          ),
+          const SizedBox(height: 4),
+          _InfoRow(
+            icon: Icons.receipt_long_outlined,
+            text: prescriptionText,
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppChip(
+                    label: badgeLabel,
+                    color: inStock ? primaryColor : AppColors.muted,
+                    icon: Icons.bolt_rounded,
+                    dense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Material(
+                  color: primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(11),
+                  child: InkWell(
+                    onTap: onOrder,
+                    borderRadius: BorderRadius.circular(11),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'View / Order',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: primaryColor,
+                            size: 12,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyPharmacyState extends StatelessWidget {
+  const _EmptyPharmacyState({
+    required this.color,
+    required this.loading,
+    required this.onRetry,
+  });
+
+  final Color color;
+  final bool loading;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.local_pharmacy_outlined,
+            color: color,
+            size: 34,
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'No live medicines available right now',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Check back soon or tap Retry to refresh listings.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.muted,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: loading ? null : onRetry,
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.refresh_rounded, size: 17),
+            label: const Text('Retry'),
           ),
         ],
       ),
