@@ -331,10 +331,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleUnsupportedSocialSignIn(String provider) {
-    _showMessage('$provider sign-in is not available yet.');
-  }
-
   void _openForgotPassword() {
     Navigator.of(context).push(premiumRoute(const ForgotPasswordScreen()));
   }
@@ -535,8 +531,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 16),
                       AuthSocialButtons(
                         onGoogle: _handleGoogleSignIn,
-                        onApple: () => _handleUnsupportedSocialSignIn('Apple'),
-                        onFaceId: () => _handleUnsupportedSocialSignIn('Face ID'),
                         isGoogleLoading: _isGoogleSubmitting,
                         enabled: !_isSubmitting,
                       ),
