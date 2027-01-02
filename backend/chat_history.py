@@ -8,7 +8,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AliasChoices, BaseModel, Field
 
-from marketplace import DEMO, require_auth
+try:
+    from marketplace import DEMO, require_auth
+except ImportError:
+    from backend.marketplace import DEMO, require_auth
 
 router = APIRouter(prefix="/api/chat", tags=["AI Chat History"])
 
