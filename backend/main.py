@@ -376,6 +376,11 @@ except ImportError:
 
 app.include_router(marketplace_router)
 
+try:
+    from chat_history import router as chat_history_router
+except ImportError:
+    from backend.chat_history import router as chat_history_router
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
