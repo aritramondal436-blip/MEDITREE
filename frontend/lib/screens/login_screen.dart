@@ -33,6 +33,7 @@ class LoginScreen extends StatefulWidget {
     this.googleSignIn,
     this.fetchMe,
     this.signOutAll,
+    this.onSignedIn,
   });
 
   final Future<void> Function({
@@ -43,6 +44,7 @@ class LoginScreen extends StatefulWidget {
   final Future<UserCredential?> Function()? googleSignIn;
   final Future<Map<String, dynamic>> Function(String bearerToken)? fetchMe;
   final Future<void> Function()? signOutAll;
+  final VoidCallback? onSignedIn;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -165,6 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (!mounted) return;
       _showMessage('Signed in successfully.');
+      widget.onSignedIn?.call();
       // AppGate in main.dart resolves /api/me and routes by server role.
     } on FirebaseAuthException catch (e) {
       _showMessage(_friendlyAuthError(e));
@@ -253,14 +256,22 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       marketplace?.applyResolvedMe(meProfile, uid: user.uid);
 
+      final googleEmail = (user.email?.trim().isNotEmpty == true)
+          ? user.email!.trim()
+          : meProfile.email.trim();
       await AuthPreferences.save(
-        rememberMe: _rememberMe,
-        email: _rememberMe ? (user.email ?? meProfile.email) : null,
+        rememberMe: true,
+        email: googleEmail.isNotEmpty ? googleEmail : null,
       );
       await AuthPreferences.saveRole(
         role: meProfile.role.value,
         providerType: meProfile.providerType?.apiValue,
       );
+      if (meProfile.providerStatus != null) {
+        await AuthPreferences.saveProviderVerificationStatus(
+          meProfile.providerStatus!.name,
+        );
+      }
       if (!mounted) return;
 
       final state = AppScope.maybeOf(context);
@@ -274,6 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       verifiedAndReadyToRoute = true;
+      widget.onSignedIn?.call();
       _showMessage('Signed in successfully.');
 
       // Inside HealthcareApp, AppGate routes via marketplace.applyResolvedMe once

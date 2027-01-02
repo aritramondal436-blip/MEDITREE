@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/auth_preferences.dart';
 import '../models/marketplace_models.dart';
 import '../services/api_service.dart';
 import '../services/marketplace_repository.dart';
@@ -85,6 +88,25 @@ class MarketplaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _cacheResolvedRole(
+    MeProfile me, {
+    ProviderProfile? providerProfile,
+  }) async {
+    try {
+      final type = providerProfile?.providerType ?? me.providerType;
+      await AuthPreferences.saveRole(
+        role: me.role.value,
+        providerType: type?.apiValue,
+      );
+      final status = providerProfile?.status ?? me.providerStatus;
+      if (status != null) {
+        await AuthPreferences.saveProviderVerificationStatus(status.name);
+      }
+    } catch (_) {
+      // Non-fatal if SharedPreferences is unavailable.
+    }
+  }
+
   void applyResolvedMe(MeProfile me, {required String uid}) {
     _sessionToken++;
     _activeUid = uid;
@@ -94,6 +116,7 @@ class MarketplaceController extends ChangeNotifier {
     _authErrorMessage = null;
     _errorMessage = null;
     _isResolvingRole = false;
+    unawaited(_cacheResolvedRole(me, providerProfile: me.providerProfile));
     notifyListeners();
   }
 
@@ -172,12 +195,16 @@ class MarketplaceController extends ChangeNotifier {
       if (!isSameUser || _activeWorkspace == null || !allowed.contains(_activeWorkspace)) {
         _activeWorkspace = AppWorkspace.defaultForRole(me.role);
       }
+      await _cacheResolvedRole(me, providerProfile: _providerProfile);
       // If server says provider but profile not embedded, try fetching it.
       if (me.role == UserRole.provider && _providerProfile == null) {
         try {
           final profile = await _repository.fetchMyProviderProfile();
           if (_isStale(token, uid)) return;
           _providerProfile = profile;
+          if (profile != null) {
+            await _cacheResolvedRole(me, providerProfile: profile);
+          }
         } on ApiException catch (e) {
           if (e.statusCode != 404) rethrow;
         }
@@ -193,14 +220,46 @@ class MarketplaceController extends ChangeNotifier {
           _activeWorkspace = null;
           rethrow;
         }
-        // Keep last known role if any; otherwise fall back to patient to avoid lockout.
-        _me ??= MeProfile(uid: uid ?? '', email: current?.email ?? '', name: current?.displayName ?? '', phone: '', role: UserRole.patient);
+        // On transient failure / Render cold start, keep last known in-memory
+        // role or fall back to the cached role in SharedPreferences so the
+        // user is never locked out or redirected to LoginScreen.
+        if (_me == null && uid != null) {
+          String? cachedRoleStr;
+          String? cachedProviderTypeStr;
+          String? cachedStatusStr;
+          try {
+            cachedRoleStr = await AuthPreferences.savedRole();
+            cachedProviderTypeStr = await AuthPreferences.savedProviderType();
+            cachedStatusStr =
+                await AuthPreferences.savedProviderVerificationStatus();
+          } catch (_) {
+            // Fall back to default patient role below if prefs are unavailable.
+          }
+          if (_isStale(token, uid)) return;
+          final cachedRole = UserRole.fromValue(cachedRoleStr);
+          final cachedProviderType =
+              (cachedProviderTypeStr != null && cachedProviderTypeStr.isNotEmpty)
+                  ? ProviderType.fromValue(cachedProviderTypeStr)
+                  : null;
+          final cachedStatus =
+              (cachedStatusStr != null && cachedStatusStr.isNotEmpty)
+                  ? VerificationStatus.fromValue(cachedStatusStr)
+                  : null;
+          _me = MeProfile(
+            uid: uid,
+            email: current?.email ?? '',
+            name: current?.displayName ?? '',
+            phone: '',
+            role: cachedRole,
+            providerType: cachedProviderType,
+            providerStatus: cachedStatus,
+          );
+        }
         final allowed = AppWorkspace.allowedForRole(role);
         if (_activeWorkspace == null || !allowed.contains(_activeWorkspace)) {
           _activeWorkspace = AppWorkspace.defaultForRole(role);
         }
       }
-      rethrow;
     } finally {
       if (!_isStale(token, uid)) {
         _isResolvingRole = false;

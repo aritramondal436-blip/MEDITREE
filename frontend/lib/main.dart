@@ -73,9 +73,11 @@ class _HealthcareAppState extends State<HealthcareApp> {
   User? _latestUser;
   String? _resolvedStartupUid;
   bool _authChecked = false;
+  bool _authStreamEmitted = false;
   bool _splashCompleted = false;
   bool _forcingSignOut = false;
   bool _blockedAccountRedirect = false;
+  bool _rememberMeBlockedOnStartup = false;
 
   @override
   void initState() {
@@ -88,10 +90,12 @@ class _HealthcareAppState extends State<HealthcareApp> {
         widget.authStateChanges?.call() ??
         FirebaseAuth.instance.authStateChanges();
     _authSubscription = _authStream.listen((user) {
+      _authStreamEmitted = true;
       _latestUser = user;
       if (user == null) {
         _resolvedStartupUid = null;
         _blockedAccountRedirect = false;
+        _rememberMeBlockedOnStartup = false;
         _state.clear();
         _marketplace.clearSession();
       }
@@ -143,24 +147,23 @@ class _HealthcareAppState extends State<HealthcareApp> {
 
   Future<void> _bootstrapStartup() async {
     try {
-      await _authStream.first.timeout(
+      final streamedUser = await _authStream.first.timeout(
         const Duration(seconds: 5),
         onTimeout: _readCurrentUser,
       );
-      final user = _readCurrentUser();
-      final rememberMe = await AuthPreferences.rememberMe();
+      _authStreamEmitted = true;
+      final user = streamedUser ?? _readCurrentUser();
+      final rememberMePref = await AuthPreferences.rememberMeOrNull();
       if (!mounted) return;
-      if (!rememberMe && user != null) {
-        if (widget.signOut != null) {
-          await widget.signOut!();
-        } else {
-          await AuthService.signOutAll();
-        }
-        await AuthPreferences.clearSession();
-        _latestUser = null;
+      if (rememberMePref == false && user != null) {
+        // Keep the Firebase session untouched during splash startup, but gate
+        // auto-login when remember_me was explicitly saved as false.
+        _latestUser = user;
         _resolvedStartupUid = null;
+        _rememberMeBlockedOnStartup = true;
       } else if (user != null) {
         _latestUser = user;
+        _rememberMeBlockedOnStartup = false;
         try {
           if (widget.resolveRole != null) {
             await widget.resolveRole!(user);
@@ -173,17 +176,31 @@ class _HealthcareAppState extends State<HealthcareApp> {
             final msg = e is ApiException ? e.message : e.toString();
             await _forceSignOutForBlockedAccount(msg);
           } else {
-            // Allow handoff to proceed with cached/default role rather than hanging.
+            // Allow handoff to proceed with cached/default role rather than
+            // hanging or redirecting to LoginScreen.
             _resolvedStartupUid = user.uid;
           }
         }
       } else {
         _latestUser = null;
         _resolvedStartupUid = null;
+        _rememberMeBlockedOnStartup = false;
       }
-    } catch (_) {}
+    } catch (_) {
+      _authStreamEmitted = true;
+    }
     if (!mounted) return;
     setState(() => _authChecked = true);
+  }
+
+  void _onInteractiveSignIn() {
+    if (!mounted) return;
+    if (_rememberMeBlockedOnStartup || _blockedAccountRedirect) {
+      setState(() {
+        _rememberMeBlockedOnStartup = false;
+        _blockedAccountRedirect = false;
+      });
+    }
   }
 
   void _onSplashCompleted() {
@@ -253,14 +270,17 @@ class _HealthcareAppState extends State<HealthcareApp> {
                             widget.reducedMotionSplashDuration,
                         onCompleted: _onSplashCompleted,
                       )
-                    : _AppGateContent(
+                    : AppGate(
                         key: const ValueKey('app-gate-content'),
                         authStream: _authStream,
                         initialUser: _latestUser,
+                        authResolved: _authStreamEmitted,
                         resolvedStartupUid: _resolvedStartupUid,
                         blockedAccountRedirect: _blockedAccountRedirect,
+                        rememberMeBlocked: _rememberMeBlockedOnStartup,
                         resolveRole: widget.resolveRole,
                         onBlockedAccount: _forceSignOutForBlockedAccount,
+                        onInteractiveSignIn: _onInteractiveSignIn,
                       ),
               );
             },
@@ -271,23 +291,29 @@ class _HealthcareAppState extends State<HealthcareApp> {
   }
 }
 
-class _AppGateContent extends StatelessWidget {
-  const _AppGateContent({
+class AppGate extends StatelessWidget {
+  const AppGate({
     super.key,
     required this.authStream,
-    required this.initialUser,
-    required this.resolvedStartupUid,
-    required this.blockedAccountRedirect,
-    required this.resolveRole,
-    required this.onBlockedAccount,
+    this.initialUser,
+    this.authResolved = false,
+    this.resolvedStartupUid,
+    this.blockedAccountRedirect = false,
+    this.rememberMeBlocked = false,
+    this.resolveRole,
+    this.onBlockedAccount,
+    this.onInteractiveSignIn,
   });
 
   final Stream<User?> authStream;
   final User? initialUser;
+  final bool authResolved;
   final String? resolvedStartupUid;
   final bool blockedAccountRedirect;
+  final bool rememberMeBlocked;
   final Future<void> Function(User user)? resolveRole;
-  final Future<void> Function(String message) onBlockedAccount;
+  final Future<void> Function(String message)? onBlockedAccount;
+  final VoidCallback? onInteractiveSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -296,11 +322,22 @@ class _AppGateContent extends StatelessWidget {
       stream: authStream,
       initialData: initialUser,
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData &&
+            !authResolved &&
+            !blockedAccountRedirect &&
+            !controller.isVerifyingLogin) {
+          return const Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
         final user = snapshot.data;
         if (user == null ||
             blockedAccountRedirect ||
+            rememberMeBlocked ||
             controller.isVerifyingLogin) {
-          return const LoginScreen();
+          return LoginScreen(onSignedIn: onInteractiveSignIn);
         }
         if ((resolvedStartupUid == user.uid ||
                 controller.hasResolvedUser(user.uid)) &&
@@ -372,28 +409,45 @@ class _RoleGateState extends State<RoleGate> {
 
   void _ensureResolved({bool force = false}) {
     if (!force && _uid == widget.user.uid && _future != null) return;
-    _uid = widget.user.uid;
+    final user = widget.user;
+    _uid = user.uid;
     _handledBlockedAccount = false;
     final controller = MarketplaceScope.of(context);
-    final rawFuture = widget.resolveRole != null
-        ? widget.resolveRole!(widget.user)
-        : controller.resolveRoleForCurrentUser(user: widget.user);
-    _future = rawFuture.catchError((Object e) async {
-      if (MarketplaceController.isAccountRevokedOrSuspended(e)) {
-        _handledBlockedAccount = true;
-        final msg = e is ApiException ? e.message : e.toString();
-        controller.setAuthError(msg);
-        if (widget.onBlockedAccount != null) {
-          await widget.onBlockedAccount!(msg);
-        } else {
-          await AuthPreferences.clearSession();
-          try {
-            await AuthService.signOutAll();
-          } catch (_) {}
-        }
+    final resolve = widget.resolveRole;
+    final completer = Completer<void>();
+    _future = completer.future;
+    // Defer invocation past the build phase because resolveRoleForCurrentUser
+    // calls notifyListeners() synchronously.
+    Future<void>.microtask(() async {
+      if (!mounted || _uid != user.uid) {
+        if (!completer.isCompleted) completer.complete();
         return;
       }
-      throw e;
+      try {
+        if (resolve != null) {
+          await resolve(user);
+        } else {
+          await controller.resolveRoleForCurrentUser(user: user);
+        }
+        if (!completer.isCompleted) completer.complete();
+      } catch (e, st) {
+        if (MarketplaceController.isAccountRevokedOrSuspended(e)) {
+          _handledBlockedAccount = true;
+          final msg = e is ApiException ? e.message : e.toString();
+          controller.setAuthError(msg);
+          if (widget.onBlockedAccount != null) {
+            await widget.onBlockedAccount!(msg);
+          } else {
+            await AuthPreferences.clearSession();
+            try {
+              await AuthService.signOutAll();
+            } catch (_) {}
+          }
+          if (!completer.isCompleted) completer.complete();
+          return;
+        }
+        if (!completer.isCompleted) completer.completeError(e, st);
+      }
     });
   }
 

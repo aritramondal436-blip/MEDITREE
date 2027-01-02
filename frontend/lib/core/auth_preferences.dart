@@ -14,6 +14,12 @@ class AuthPreferences {
     return prefs.getBool(rememberMeKey) ?? false;
   }
 
+  /// Returns the raw stored `remember_me` preference, or `null` if never set.
+  static Future<bool?> rememberMeOrNull() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(rememberMeKey);
+  }
+
   static Future<String?> savedEmail() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(savedEmailKey);

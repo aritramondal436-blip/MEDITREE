@@ -1,18 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:emergency_app/core/auth_preferences.dart';
 import 'package:emergency_app/models/marketplace_models.dart';
+import 'package:emergency_app/services/api_service.dart';
 import 'package:emergency_app/services/marketplace_repository.dart';
 import 'package:emergency_app/state/marketplace_controller.dart';
 
 class FakeMarketplaceRepository extends MarketplaceRepository {
-  FakeMarketplaceRepository({this.me, List<ProviderProfile>? providers})
-      : _providers = providers ?? <ProviderProfile>[];
+  FakeMarketplaceRepository({
+    this.me,
+    this.meError,
+    List<ProviderProfile>? providers,
+  }) : _providers = providers ?? <ProviderProfile>[];
 
   MeProfile? me;
+  Object? meError;
   final List<ProviderProfile> _providers;
 
   @override
   Future<MeProfile> fetchMe() async {
+    if (meError != null) throw meError!;
     final value = me;
     if (value == null) throw Exception('no me');
     return value;
@@ -55,6 +63,7 @@ class FakeMarketplaceRepository extends MarketplaceRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('resolveRoleForCurrentUser uses /me role from repository', () async {
     final repo = FakeMarketplaceRepository(
@@ -157,5 +166,76 @@ void main() {
     expect(controller.providers, isEmpty);
     expect(controller.orders, isEmpty);
     expect(controller.errorMessage, isNull);
+  });
+
+  test('resolveRoleForCurrentUser caches resolved role in SharedPreferences',
+      () async {
+    final repo = FakeMarketplaceRepository(
+      me: const MeProfile(
+        uid: 'prov-1',
+        email: 'doc@meditree.app',
+        name: 'Dr. Roy',
+        phone: '',
+        role: UserRole.provider,
+        providerType: ProviderType.doctor,
+        providerStatus: VerificationStatus.verified,
+      ),
+    );
+    final controller = MarketplaceController(repository: repo);
+
+    await controller.resolveRoleForCurrentUser(uidOverride: 'prov-1');
+
+    expect(await AuthPreferences.savedRole(), 'provider');
+    expect(await AuthPreferences.savedProviderType(), 'doctor');
+    expect(
+      await AuthPreferences.savedProviderVerificationStatus(),
+      'verified',
+    );
+  });
+
+  test(
+      'resolveRoleForCurrentUser falls back to cached role on cold-start timeout',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      AuthPreferences.userRoleKey: UserRole.provider.value,
+      AuthPreferences.providerTypeKey: ProviderType.pharmacy.apiValue,
+      AuthPreferences.providerVerificationStatusKey:
+          VerificationStatus.verified.name,
+    });
+    final repo = FakeMarketplaceRepository(
+      meError: const ApiException('The server took too long to respond.'),
+    );
+    final controller = MarketplaceController(repository: repo);
+
+    await controller.resolveRoleForCurrentUser(uidOverride: 'prov-cached');
+
+    expect(controller.role, UserRole.provider);
+    expect(controller.activeWorkspace, AppWorkspace.provider);
+    expect(controller.providerType, ProviderType.pharmacy);
+    expect(controller.verificationStatus, VerificationStatus.verified);
+    expect(controller.hasResolvedUser('prov-cached'), isTrue);
+    expect(controller.authErrorMessage, isNull);
+  });
+
+  test(
+      'resolveRoleForCurrentUser still rethrows for suspended/revoked account',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      AuthPreferences.userRoleKey: UserRole.admin.value,
+    });
+    final repo = FakeMarketplaceRepository(
+      meError: const ApiException(
+        'Your account has been suspended by an administrator.',
+        statusCode: 403,
+      ),
+    );
+    final controller = MarketplaceController(repository: repo);
+
+    await expectLater(
+      () => controller.resolveRoleForCurrentUser(uidOverride: 'banned-1'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(controller.me, isNull);
+    expect(controller.authErrorMessage, contains('suspended'));
   });
 }
