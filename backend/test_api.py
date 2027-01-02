@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 import main
 import marketplace
+import chat_history
 
 client = TestClient(main.app)
 
@@ -27,6 +28,8 @@ def reset_demo_state():
         bucket.clear()
     if hasattr(main, "_rate_buckets"):
         main._rate_buckets.clear()
+    chat_history.demo_chat_sessions.clear()
+    chat_history._chat_rate_buckets.clear()
     yield
 
 
@@ -264,3 +267,36 @@ def test_admin_cannot_ban_or_delete_self():
 
     del_resp = client.delete("/api/admin/users/demo-user")
     assert del_resp.status_code == 400
+
+# 9. AI Chat History: Create Session, Follow-Up Persistence, List & Delete
+def test_ai_chat_history_lifecycle():
+    # First message auto-creates a session
+    first = client.post("/api/chat/send", json={"message": "Burn first aid on hand"})
+    assert first.status_code == 200
+    data1 = first.json()
+    session_id = data1["sessionId"]
+    assert data1["title"] == "Burn first aid on hand"
+    assert data1["messageCount"] == 2
+
+    # Follow-up message appends to the same session
+    second = client.post(
+        "/api/chat/send",
+        json={"sessionId": session_id, "message": "There is a small blister"},
+    )
+    assert second.status_code == 200
+    assert second.json()["messageCount"] == 4
+
+    # Listing sessions returns summary
+    sessions = client.get("/api/chat/sessions").json()
+    assert len(sessions) == 1
+    assert sessions[0]["id"] == session_id
+    assert sessions[0]["messageCount"] == 4
+
+    # Fetching full session returns all 4 messages
+    full = client.get(f"/api/chat/sessions/{session_id}").json()
+    assert len(full["messages"]) == 4
+
+    # Deleting session removes it cleanly
+    delete_resp = client.delete(f"/api/chat/sessions/{session_id}")
+    assert delete_resp.status_code == 200
+    assert client.get(f"/api/chat/sessions/{session_id}").status_code == 404

@@ -381,6 +381,8 @@ try:
 except ImportError:
     from backend.chat_history import router as chat_history_router
 
+app.include_router(chat_history_router)
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
