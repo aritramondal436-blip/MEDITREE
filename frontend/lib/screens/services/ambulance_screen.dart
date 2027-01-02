@@ -11,6 +11,7 @@ import '../../models/marketplace_models.dart';
 import '../../services/api_service.dart';
 import '../../state/marketplace_controller.dart';
 import '../../widgets/app_chip.dart';
+import '../../widgets/google_maps_embed.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/payment_widgets.dart';
 import 'ambulance_request_screen.dart';
@@ -1043,6 +1044,8 @@ class _AmbulanceScreenState extends State<AmbulanceScreen>
                         ? _pickupAddress
                         : _pickupFromNotes(order?.notes ?? ''),
                     statusMessage: _statusMessageFor(order),
+                    latitude: _userLat,
+                    longitude: _userLng,
                   ),
                   const SizedBox(height: 14),
                   if (_stage == AmbulanceBookingStage.requested)
@@ -1880,12 +1883,16 @@ class _LiveMapCard extends StatelessWidget {
     required this.stage,
     required this.pickupAddress,
     required this.statusMessage,
+    this.latitude,
+    this.longitude,
   });
 
   final AnimationController pulse;
   final AmbulanceBookingStage stage;
   final String pickupAddress;
   final String statusMessage;
+  final double? latitude;
+  final double? longitude;
 
   @override
   Widget build(BuildContext context) {
@@ -1905,6 +1912,116 @@ class _LiveMapCard extends StatelessWidget {
         : (pickupAddress.isNotEmpty
             ? pickupAddress
             : 'Request an ambulance to see live status here.');
+
+    if (latitude != null && longitude != null) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: AppShadows.card,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _LiveDot(),
+                      SizedBox(width: 5),
+                      Text(
+                        'LIVE STATUS',
+                        style: TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                AppChip(
+                  label: statusPill,
+                  color: statusColor,
+                  icon: Icons.airport_shuttle_rounded,
+                  dense: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            GoogleMapsEmbed(
+              latitude: latitude!,
+              longitude: longitude!,
+              label: pickupAddress.isNotEmpty ? pickupAddress : statusMessage,
+              height: 220,
+              borderRadius: 18,
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_hospital_rounded,
+                    color: AppColors.royal,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          statusLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       height: 196,

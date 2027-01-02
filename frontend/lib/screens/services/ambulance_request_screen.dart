@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_models.dart';
 import '../../core/app_state.dart';
 import '../../core/app_theme.dart';
+import '../../widgets/google_maps_embed.dart';
 import '../../widgets/gradient_button.dart';
 import 'ambulance_screen.dart';
 
@@ -52,10 +53,8 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
     super.dispose();
   }
 
-  String _osmUrl(double latitude, double longitude) {
-    final lat = latitude.toStringAsFixed(7);
-    final lng = longitude.toStringAsFixed(7);
-    return 'https://www.openstreetmap.org/?mlat=$lat&mlon=$lng#map=18/$lat/$lng';
+  String _googleMapsUrl(double latitude, double longitude) {
+    return googleMapsSearchUrl(latitude, longitude);
   }
 
   Future<void> _locateMe() async {
@@ -101,7 +100,7 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
       setState(() {
         _latitude = position.latitude;
         _longitude = position.longitude;
-        _locationUrl = _osmUrl(position.latitude, position.longitude);
+        _locationUrl = _googleMapsUrl(position.latitude, position.longitude);
       });
       _showMessage('Current location added to this request.');
     } catch (_) {
@@ -118,7 +117,7 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
     final latitude = _latitude;
     final longitude = _longitude;
     if (latitude == null || longitude == null) return;
-    final url = _osmUrl(latitude, longitude);
+    final url = _googleMapsUrl(latitude, longitude);
 
     var copied = false;
     try {
@@ -143,11 +142,11 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
 
     if (!context.mounted) return;
     if (launched && copied) {
-      _showMessage('Location link copied and opened in OpenStreetMap.');
+      _showMessage('Location link copied and opened in Google Maps.');
     } else if (copied) {
       _showMessage('Location link copied to clipboard.');
     } else if (launched) {
-      _showMessage('Location link opened in OpenStreetMap.');
+      _showMessage('Location link opened in Google Maps.');
     } else {
       _showMessage('Could not share your location. Please try again.');
     }
@@ -360,6 +359,18 @@ class _AmbulanceRequestScreenState extends State<AmbulanceRequestScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                  if (_latitude != null && _longitude != null) ...[
+                    const SizedBox(height: 12),
+                    GoogleMapsEmbed(
+                      latitude: _latitude!,
+                      longitude: _longitude!,
+                      label: _pickupController.text.trim().isEmpty
+                          ? null
+                          : _pickupController.text.trim(),
+                      height: 220,
+                      borderRadius: 16,
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
