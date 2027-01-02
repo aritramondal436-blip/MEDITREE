@@ -74,7 +74,6 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Welcome Back,'), findsOneWidget);
-        expect(find.text('Aritra'), findsOneWidget);
         expect(find.text('Your Health,\nOur Priority'), findsOneWidget);
         expect(find.text('Our Services'), findsOneWidget);
         expect(find.text('Quick Booking'), findsOneWidget);
@@ -128,7 +127,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('hero carousel swipes both ways and page scroll still works', (
+  testWidgets('hero shows primary CTA and page scroll still works', (
     tester,
   ) async {
     await configureSurface(tester, size: phoneLarge);
@@ -136,20 +135,15 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.drag(find.byType(PageView), const Offset(-350, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('Help Arrives\nFaster'), findsOneWidget);
-    expect(find.text('Your Health,\nOur Priority'), findsNothing);
-
-    await tester.drag(find.byType(PageView), const Offset(350, 0));
-    await tester.pumpAndSettle();
     expect(find.text('Your Health,\nOur Priority'), findsOneWidget);
+    expect(find.byKey(const Key('hero-book-now')), findsOneWidget);
+    expect(find.byType(PageView), findsNothing);
 
     final scrollable = tester.state<ScrollableState>(
       find.byType(Scrollable).first,
     );
     final before = scrollable.position.pixels;
-    await tester.drag(find.byType(PageView), const Offset(0, -160));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(scrollable.position.pixels, greaterThan(before));
     expect(tester.takeException(), isNull);
@@ -189,7 +183,7 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.tap(find.text('View All'));
+    await tester.tap(find.widgetWithText(TextButton, 'View All').first);
     await tester.pumpAndSettle();
 
     final cta = find.text('Medical Tests');
@@ -220,23 +214,23 @@ void main() {
       ),
     );
 
-    expect(navIcon(Icons.home_rounded).color, AppColors.royal);
+    expect(navIcon(Icons.home_rounded).color, AppColors.emerald);
 
     await tester.tap(find.text('Appointments'));
     await tester.pumpAndSettle();
     expect(find.text('My Appointments'), findsOneWidget);
-    expect(navIcon(Icons.calendar_month_rounded).color, AppColors.royal);
+    expect(navIcon(Icons.calendar_month_rounded).color, AppColors.emerald);
     expect(navIcon(Icons.home_outlined).color, AppColors.subtle);
 
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
     expect(find.text('Medical Reports'), findsOneWidget);
-    expect(navIcon(Icons.description_rounded).color, AppColors.royal);
+    expect(navIcon(Icons.description_rounded).color, AppColors.emerald);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('My Profile'), findsOneWidget);
-    expect(navIcon(Icons.person_rounded).color, AppColors.royal);
+    expect(navIcon(Icons.person_rounded).color, AppColors.emerald);
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();

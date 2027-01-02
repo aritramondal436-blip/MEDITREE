@@ -377,7 +377,7 @@ class _BookingScreenState extends State<BookingScreen> {
             const _SectionLabel(title: 'Select date'),
             const SizedBox(height: 10),
             SizedBox(
-              height: 70,
+              height: 74,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -703,7 +703,7 @@ class _DatePill extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         width: 56,
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
           gradient: selected
               ? const LinearGradient(
@@ -729,6 +729,7 @@ class _DatePill extends StatelessWidget {
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               shortWeekday(date).toUpperCase(),
@@ -741,7 +742,7 @@ class _DatePill extends StatelessWidget {
                 letterSpacing: 0.4,
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               '${date.day}',
               style: TextStyle(
@@ -751,7 +752,6 @@ class _DatePill extends StatelessWidget {
                 letterSpacing: -0.4,
               ),
             ),
-            const SizedBox(height: 1),
             Text(
               shortMonth(date),
               style: TextStyle(

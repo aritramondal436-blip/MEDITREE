@@ -4,8 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:emergency_app/core/app_data.dart';
 import 'package:emergency_app/core/app_state.dart';
 import 'package:emergency_app/core/app_theme.dart';
+import 'package:emergency_app/models/marketplace_models.dart';
 import 'package:emergency_app/screens/booking_screen.dart';
 import 'package:emergency_app/screens/services/service_catalog_screen.dart';
+import 'package:emergency_app/services/marketplace_repository.dart';
+import 'package:emergency_app/state/marketplace_controller.dart';
+
+class _FakeMarketplaceRepository extends MarketplaceRepository {
+  @override
+  Future<MeProfile> fetchMe() async => const MeProfile(
+        uid: 'u1',
+        email: 'u1@example.com',
+        name: 'User',
+        phone: '',
+        role: UserRole.patient,
+      );
+}
 
 void main() {
   Future<void> pumpHospitals(
@@ -22,12 +36,18 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
 
+    final controller = MarketplaceController(repository: _FakeMarketplaceRepository());
+    addTearDown(controller.dispose);
+
     await tester.pumpWidget(
       AppScope(
         state: AppState(),
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const ServiceCatalogScreen(config: hospitalCatalog),
+        child: MarketplaceScope(
+          controller: controller,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const ServiceCatalogScreen(config: hospitalCatalog),
+          ),
         ),
       ),
     );

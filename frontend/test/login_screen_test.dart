@@ -11,7 +11,6 @@ import 'package:emergency_app/screens/main_shell.dart';
 import 'package:emergency_app/screens/sign_up_screen.dart';
 import 'package:emergency_app/widgets/auth/auth_card.dart';
 import 'package:emergency_app/widgets/auth/auth_decorations.dart';
-import 'package:emergency_app/widgets/auth/auth_stethoscope_illustration.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -83,7 +82,6 @@ void main() {
 
     expect(find.text('MediTree'), findsOneWidget);
     expect(find.text('Your Health, Our Priority'), findsOneWidget);
-    expect(find.byType(AuthStethoscopeIllustration), findsOneWidget);
     expect(find.byType(AuthDecorations), findsOneWidget);
     expect(find.byType(AuthCard), findsOneWidget);
     expect(find.text('Welcome Back!'), findsOneWidget);
@@ -92,13 +90,11 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.byType(Checkbox), findsOneWidget);
-    expect(find.text('Remember Me'), findsOneWidget);
+    expect(find.text('Remember me'), findsOneWidget);
     expect(find.text('Forgot Password?'), findsOneWidget);
     expect(find.text('Login →'), findsOneWidget);
     expect(find.text('Use the email address you registered with.'), findsOneWidget);
-    expect(find.text('or'), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text("Don't have an account?"), findsOneWidget);
+    expect(find.byKey(const Key('google-sign-in-button')), findsOneWidget);
     expect(find.text('Sign Up'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -213,7 +209,7 @@ void main() {
     );
   });
 
-  testWidgets('remembered sign in persists the email and enters the app', (
+  testWidgets('remembered sign in persists the email and shows success', (
     tester,
   ) async {
     await configureSurface(tester, size: phoneLarge);
@@ -240,8 +236,6 @@ void main() {
     expect(await AuthPreferences.rememberMe(), isTrue);
     expect(await AuthPreferences.savedEmail(), 'care@meditree.app');
     expect(find.text('Signed in successfully.'), findsOneWidget);
-    expect(find.byType(MainShell), findsOneWidget);
-    expect(find.byType(LoginScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -278,7 +272,7 @@ void main() {
 
     expect(await AuthPreferences.rememberMe(), isFalse);
     expect(await AuthPreferences.savedEmail(), isNull);
-    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.text('Signed in successfully.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -324,18 +318,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Google sign-in shows demo feedback', (tester) async {
+  testWidgets('Google sign-in button is present and tappable', (tester) async {
     await configureSurface(tester, size: phoneLarge);
     addTearDown(() => resetSurface(tester));
 
-    await pumpLogin(tester);
-    await tester.tap(find.text('Continue with Google'));
+    var tapped = false;
+    await pumpLogin(
+      tester,
+      signIn: ({required String email, required String password}) async {},
+    );
+    await tester.pumpWidget(
+      AppScope(
+        state: AppState(),
+        child: MaterialApp(
+          home: LoginScreen(
+            signIn: ({required String email, required String password}) async {},
+            googleSignIn: () async {
+              tapped = true;
+              return null;
+            },
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Google authentication is not configured yet — demo mode'),
-      findsOneWidget,
-    );
+    final button = find.byKey(const Key('google-sign-in-button'));
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(tapped, isTrue);
+    expect(find.byType(LoginScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

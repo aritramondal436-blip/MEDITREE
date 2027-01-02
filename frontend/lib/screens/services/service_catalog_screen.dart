@@ -1761,58 +1761,73 @@ class _CatalogCard extends StatelessWidget {
                 ),
               ),
               if (isHospital && onSecondary != null) ...[
-                TextButton(
-                  onPressed: onSecondary,
-                  child: Text(
-                    config.actionLabel,
-                    style: TextStyle(
-                      color: config.primary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                Flexible(
+                  child: TextButton(
+                    onPressed: onSecondary,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      config.actionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: config.primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 4),
               ],
-              Material(
-                color: config.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(11),
-                child: InkWell(
-                  onTap: onBook,
+              Flexible(
+                child: Material(
+                  color: config.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(11),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isDoctor
-                              ? 'View & Book'
-                              : isHospital
-                              ? 'View / Request'
-                              : isPharmacy
-                              ? 'View / Order'
-                              : isNurse
-                              ? 'View / Request'
-                              : isTest
-                              ? 'View / Book'
-                              : config.actionLabel,
-                          style: TextStyle(
-                            color: config.primary,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
+                  child: InkWell(
+                    onTap: onBook,
+                    borderRadius: BorderRadius.circular(11),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              isDoctor
+                                  ? 'View & Book'
+                                  : isHospital
+                                  ? 'View / Request'
+                                  : isPharmacy
+                                  ? 'View / Order'
+                                  : isNurse
+                                  ? 'View / Request'
+                                  : isTest
+                                  ? 'View / Book'
+                                  : config.actionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: config.primary,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 3),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          color: config.primary,
-                          size: 12,
-                        ),
-                      ],
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: config.primary,
+                            size: 12,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

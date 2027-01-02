@@ -267,9 +267,8 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Remember me'), findsOneWidget);
     expect(find.text('Forgot Password?'), findsOneWidget);
-    expect(find.byKey(const Key('login-role-patient')), findsOneWidget);
-    expect(find.byKey(const Key('login-role-provider')), findsOneWidget);
-    expect(find.byKey(const Key('login-role-admin')), findsOneWidget);
+    expect(find.byKey(const Key('login-email')), findsOneWidget);
+    expect(find.byKey(const Key('login-role-patient')), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
