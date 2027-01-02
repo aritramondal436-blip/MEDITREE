@@ -7,6 +7,7 @@ import '../core/formatters.dart';
 import '../models/marketplace_models.dart';
 import '../state/marketplace_controller.dart';
 import '../widgets/section_header.dart';
+import '../widgets/service_icon_badge.dart';
 
 enum _HistoryFilter { all, appointments, orders, ambulance, reports }
 
@@ -24,6 +25,7 @@ class _HistoryEntry {
     required this.statusColor,
     required this.icon,
     required this.color,
+    this.serviceType,
     this.amount,
   });
 
@@ -37,6 +39,7 @@ class _HistoryEntry {
   final Color statusColor;
   final IconData icon;
   final Color color;
+  final ServiceType? serviceType;
   final String? amount;
 }
 
@@ -307,6 +310,7 @@ List<_HistoryEntry> _buildEntries(
         },
         icon: appointment.service.icon,
         color: color,
+        serviceType: appointment.service,
         amount: appointment.price,
       ),
     );
@@ -430,7 +434,7 @@ Color _serviceColor(ServiceType type) {
     case ServiceType.nurses:
       return AppColors.purple;
     case ServiceType.tests:
-      return const Color(0xFFF43F5E);
+      return const Color(0xFFFF8A00);
   }
 }
 
@@ -660,15 +664,23 @@ class _HistoryCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: entry.color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(15),
+          if (entry.serviceType != null)
+            ServiceIconBadge(
+              type: entry.serviceType!,
+              size: 48,
+              radius: 15,
+              glow: false,
+            )
+          else
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: entry.color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(entry.icon, color: entry.color, size: 22),
             ),
-            child: Icon(entry.icon, color: entry.color, size: 22),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

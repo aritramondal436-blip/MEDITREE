@@ -11,7 +11,7 @@ import '../../state/marketplace_controller.dart';
 import '../../widgets/app_chip.dart';
 import '../../widgets/document_helper.dart';
 import '../../widgets/payment_widgets.dart';
-import '../../widgets/gradient_icon.dart';
+import '../../widgets/service_icon_badge.dart';
 import '../../widgets/nearby_care_map.dart';
 import '../../widgets/section_header.dart';
 import '../booking_screen.dart';
@@ -60,7 +60,10 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
   Future<void> _loadMarketplace() async {
     final type = _marketplaceType;
     if (type == null) return;
-    setState(() { _marketplaceLoading = true; _marketplaceError = null; });
+    setState(() {
+      _marketplaceLoading = true;
+      _marketplaceError = null;
+    });
     try {
       final controller = MarketplaceScope.of(context);
       await controller.loadMarketplaceListings(type: type);
@@ -68,7 +71,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
       setState(() => _marketplaceListings = controller.marketplaceListings);
     } catch (e) {
       if (!mounted) return;
-      final msg = e is ApiException ? e.message : e.toString().replaceFirst('Exception: ', '');
+      final msg = e is ApiException
+          ? e.message
+          : e.toString().replaceFirst('Exception: ', '');
       setState(() => _marketplaceError = msg);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
@@ -105,40 +110,64 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('Place order'),
           content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(listing.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Patient name')),
-              const SizedBox(height: 8),
-              TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'Patient phone')),
-              const SizedBox(height: 8),
-              TextField(controller: notesController, decoration: const InputDecoration(labelText: 'Notes (optional)'), maxLines: 2),
-              if (isMedicineOrder) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await pickDocumentFile(ctx);
-                      if (picked != null) {
-                        setDialogState(() => prescriptionFile = picked);
-                      }
-                    },
-                    icon: const Icon(Icons.upload_file_rounded, size: 18),
-                    label: Text(
-                      prescriptionFile == null
-                          ? 'Attach Prescription (optional)'
-                          : prescriptionFile!.fileName,
-                      overflow: TextOverflow.ellipsis,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  listing.title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Patient name'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Patient phone'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: notesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes (optional)',
+                  ),
+                  maxLines: 2,
+                ),
+                if (isMedicineOrder) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await pickDocumentFile(ctx);
+                        if (picked != null) {
+                          setDialogState(() => prescriptionFile = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: Text(
+                        prescriptionFile == null
+                            ? 'Attach Prescription (optional)'
+                            : prescriptionFile!.fileName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ]),
+            ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirm'),
+            ),
           ],
         ),
       ),
@@ -159,7 +188,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
       if (prescriptionFile != null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Order placed. Uploading prescription...')),
+            const SnackBar(
+              content: Text('Order placed. Uploading prescription...'),
+            ),
           );
         }
         try {
@@ -172,15 +203,23 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              const SnackBar(content: Text('Order placed with prescription attached.')),
+              const SnackBar(
+                content: Text('Order placed with prescription attached.'),
+              ),
             );
         } catch (e) {
           if (!mounted) return;
-          final msg = e is ApiException ? e.message : e.toString().replaceFirst('Exception: ', '');
+          final msg = e is ApiException
+              ? e.message
+              : e.toString().replaceFirst('Exception: ', '');
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              SnackBar(content: Text('Order placed, but prescription upload failed: $msg')),
+              SnackBar(
+                content: Text(
+                  'Order placed, but prescription upload failed: $msg',
+                ),
+              ),
             );
         }
         if (mounted) {
@@ -193,7 +232,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
         return;
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order placed.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Order placed.')));
       await showSandboxCheckoutSheet(
         context,
         order: created,
@@ -201,7 +241,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      final msg = e is ApiException ? e.message : e.toString().replaceFirst('Exception: ', '');
+      final msg = e is ApiException
+          ? e.message
+          : e.toString().replaceFirst('Exception: ', '');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
@@ -237,7 +279,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
               ? entry.homeCollectionAvailable
               : true,
           providerName: entry.providerName,
-          mapQuery: entry.mapQuery.isNotEmpty ? entry.mapQuery : entry.providerName,
+          mapQuery: entry.mapQuery.isNotEmpty
+              ? entry.mapQuery
+              : entry.providerName,
         ),
       ),
     );
@@ -265,10 +309,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                   children: [
                     Row(
                       children: [
-                        GradientIcon(
-                          icon: entry.icon,
-                          primary: config.primary,
-                          secondary: config.secondary,
+                        ServiceIconBadge(
+                          type: config.type,
                           size: 52,
                           radius: 16,
                           glow: false,
@@ -439,10 +481,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                 children: [
                   Row(
                     children: [
-                      GradientIcon(
-                        icon: entry.icon,
-                        primary: config.primary,
-                        secondary: config.secondary,
+                      ServiceIconBadge(
+                        type: config.type,
                         size: 52,
                         radius: 16,
                         glow: false,
@@ -633,10 +673,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                     children: [
                       Row(
                         children: [
-                          GradientIcon(
-                            icon: entry.icon,
-                            primary: config.primary,
-                            secondary: config.secondary,
+                          ServiceIconBadge(
+                            type: config.type,
                             size: 52,
                             radius: 16,
                             glow: false,
@@ -657,7 +695,9 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  entry.category.isEmpty ? entry.subtitle : entry.category,
+                                  entry.category.isEmpty
+                                      ? entry.subtitle
+                                      : entry.category,
                                   style: const TextStyle(
                                     color: AppColors.muted,
                                     fontSize: 12,
@@ -681,12 +721,20 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                       _DetailLine(label: 'Price', value: entry.price),
                       _DetailLine(label: 'Provider', value: entry.providerName),
                       if (entry.sampleType.isNotEmpty)
-                        _DetailLine(label: 'Sample / type', value: entry.sampleType),
+                        _DetailLine(
+                          label: 'Sample / type',
+                          value: entry.sampleType,
+                        ),
                       if (entry.reportTime.isNotEmpty)
-                        _DetailLine(label: 'Report time', value: entry.reportTime),
+                        _DetailLine(
+                          label: 'Report time',
+                          value: entry.reportTime,
+                        ),
                       _DetailLine(
                         label: 'Fasting',
-                        value: entry.fastingRequired ? 'Fasting required' : 'Not required',
+                        value: entry.fastingRequired
+                            ? 'Fasting required'
+                            : 'Not required',
                       ),
                       _DetailLine(
                         label: 'Visit type',
@@ -745,10 +793,15 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () => openGoogleMaps(
-                              entry.mapQuery.isNotEmpty ? entry.mapQuery : entry.providerName,
+                              entry.mapQuery.isNotEmpty
+                                  ? entry.mapQuery
+                                  : entry.providerName,
                               context: context,
                             ),
-                            icon: const Icon(Icons.directions_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.directions_outlined,
+                              size: 18,
+                            ),
                             label: const Text('Get directions'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: config.primary,
@@ -828,10 +881,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
             children: [
               Row(
                 children: [
-                  GradientIcon(
-                    icon: entry.icon,
-                    primary: config.primary,
-                    secondary: config.secondary,
+                  ServiceIconBadge(
+                    type: config.type,
                     size: 52,
                     radius: 16,
                     glow: false,
@@ -967,10 +1018,8 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
               children: [
                 Row(
                   children: [
-                    GradientIcon(
-                      icon: entry.icon,
-                      primary: config.primary,
-                      secondary: config.secondary,
+                    ServiceIconBadge(
+                      type: config.type,
                       size: 52,
                       radius: 16,
                       glow: false,
@@ -1289,15 +1338,48 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (_marketplaceType != null) ...[
-                    Row(children: [
-                      Expanded(child: Text('Live marketplace listings', style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w800))),
-                      IconButton(onPressed: _marketplaceLoading ? null : _loadMarketplace, icon: const Icon(Icons.refresh_rounded)),
-                    ]),
-                    if (_marketplaceLoading) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Live marketplace listings',
+                            style: TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: _marketplaceLoading
+                              ? null
+                              : _loadMarketplace,
+                          icon: const Icon(Icons.refresh_rounded),
+                        ),
+                      ],
+                    ),
+                    if (_marketplaceLoading)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: LinearProgressIndicator(),
+                      ),
                     if (_marketplaceError != null)
-                      Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_marketplaceError!, style: const TextStyle(color: Colors.red))),
-                    if (!_marketplaceLoading && _marketplaceError == null && _marketplaceListings.isEmpty)
-                      const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No live listings available yet.'))),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          _marketplaceError!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    if (!_marketplaceLoading &&
+                        _marketplaceError == null &&
+                        _marketplaceListings.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text('No live listings available yet.'),
+                        ),
+                      ),
                     for (final listing in _marketplaceListings)
                       Card(
                         margin: const EdgeInsets.only(bottom: 10),
@@ -1307,13 +1389,23 @@ class _ServiceCatalogScreenState extends State<ServiceCatalogScreen> {
                             '${listing.description}\n${listing.price}',
                           ),
                           isThreeLine: true,
-                          trailing: FilledButton(onPressed: () => _orderMarketplaceListing(listing), child: const Text('Order')),
+                          trailing: FilledButton(
+                            onPressed: () => _orderMarketplaceListing(listing),
+                            child: const Text('Order'),
+                          ),
                         ),
                       ),
                     const SizedBox(height: 10),
                     const Divider(),
                     const SizedBox(height: 10),
-                    const Text('Sample local catalog (demo)', style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                    const Text(
+                      'Sample local catalog (demo)',
+                      style: TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                   ],
                   if (entries.isEmpty)
@@ -1450,22 +1542,33 @@ class _CatalogHeader extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.15),
+                  if (config.type == ServiceType.nurses)
+                    const ServiceIconBadge(
+                      type: ServiceType.nurses,
+                      size: 58,
+                      radius: 18,
+                    )
+                  else
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.15),
+                        ),
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: CustomPaint(
+                            painter: ServiceIconPainter(type: config.type),
+                          ),
+                        ),
                       ),
                     ),
-                    child: Icon(
-                      config.type.icon,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -1545,10 +1648,8 @@ class _CatalogCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GradientIcon(
-                icon: entry.icon,
-                primary: config.primary,
-                secondary: config.secondary,
+              ServiceIconBadge(
+                type: config.type,
                 size: 50,
                 radius: 16,
                 glow: false,
@@ -1719,7 +1820,9 @@ class _CatalogCard extends StatelessWidget {
             const SizedBox(height: 4),
             _InfoRow(
               icon: Icons.schedule_rounded,
-              text: entry.reportTime.isEmpty ? 'Report time available at booking' : entry.reportTime,
+              text: entry.reportTime.isEmpty
+                  ? 'Report time available at booking'
+                  : entry.reportTime,
             ),
             const SizedBox(height: 4),
             _InfoRow(
@@ -1730,15 +1833,26 @@ class _CatalogCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: (entry.homeCollectionAvailable ? AppColors.emerald : AppColors.royal).withValues(alpha: 0.1),
+                  color:
+                      (entry.homeCollectionAvailable
+                              ? AppColors.emerald
+                              : AppColors.royal)
+                          .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  entry.homeCollectionAvailable ? 'Home Collection' : 'Centre Visit',
+                  entry.homeCollectionAvailable
+                      ? 'Home Collection'
+                      : 'Centre Visit',
                   style: TextStyle(
-                    color: entry.homeCollectionAvailable ? AppColors.emerald : AppColors.royal,
+                    color: entry.homeCollectionAvailable
+                        ? AppColors.emerald
+                        : AppColors.royal,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1980,7 +2094,8 @@ class _DetailLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (value.trim().isEmpty || value.trim() == '-') return const SizedBox.shrink();
+    if (value.trim().isEmpty || value.trim() == '-')
+      return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(

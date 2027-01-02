@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_models.dart';
 import '../core/app_theme.dart';
-import 'gradient_icon.dart';
+import 'service_icon_badge.dart';
 
 class ServiceCard extends StatelessWidget {
   const ServiceCard({
@@ -50,11 +50,10 @@ class ServiceCard extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GradientIcon(
-                        icon: service.icon,
-                        primary: service.primary,
-                        secondary: service.secondary,
+                      ServiceIconBadge(
+                        type: service.type,
                         size: 48,
+                        radius: 14,
                       ),
                       const Spacer(),
                       Container(

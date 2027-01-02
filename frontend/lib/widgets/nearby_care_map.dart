@@ -27,10 +27,7 @@ Future<void> openGoogleMapsCoordinates(
 
 Future<void> _launchMapsUri(Uri url, {BuildContext? context}) async {
   try {
-    final launched = await launchUrl(
-      url,
-      mode: LaunchMode.externalApplication,
-    );
+    final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
     if (!launched && context != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open Google Maps.')),
@@ -126,7 +123,10 @@ class NearbyCareMapSection extends StatelessWidget {
                       onPressed: onViewAll,
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.emerald,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         minimumSize: const Size(0, 0),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -137,7 +137,10 @@ class NearbyCareMapSection extends StatelessWidget {
                             'View All',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           SizedBox(width: 2),
                           Icon(Icons.arrow_forward_ios_rounded, size: 11),
@@ -233,7 +236,7 @@ abstract final class _CareCategories {
       label: 'Diagnostics',
       query: 'diagnostic centers near me',
       icon: Icons.biotech_rounded,
-      color: Color(0xFFF43F5E),
+      color: Color(0xFFFF8A00),
     ),
   ];
 }
@@ -249,7 +252,8 @@ class _CareCategoryGrid extends StatelessWidget {
       builder: (context, constraints) {
         const spacing = 12.0;
         final columns = constraints.maxWidth >= 560 ? 4 : 2;
-        final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
         return Wrap(
           spacing: spacing,
@@ -483,9 +487,8 @@ class _LiveLocationCardState extends State<_LiveLocationCard> {
 
   void _showSnackBar(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openSettings() async {
@@ -578,7 +581,9 @@ class _LiveLocationCardState extends State<_LiveLocationCard> {
               ),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -636,7 +641,10 @@ class _LiveLocationCardState extends State<_LiveLocationCard> {
                 label: const Text('Retry', style: TextStyle(fontSize: 12)),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.royal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -647,11 +655,17 @@ class _LiveLocationCardState extends State<_LiveLocationCard> {
                   onPressed: _openSettings,
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.royal,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('Open Settings', style: TextStyle(fontSize: 12)),
+                  child: const Text(
+                    'Open Settings',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
             ],
           ),
